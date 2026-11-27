@@ -1,0 +1,285 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import { State } from '../../src/basics/State.js';
+import { ACTION, CLUE } from '../../src/constants.js';
+import { CARD_STATUS } from '../../src/basics/Card.js';
+import HGroup from '../../src/conventions/h-group.js';
+import { requiredClueAction } from '../../src/conventions/h-group/advanced/signals.js';
+import { requiredPriorityAction } from '../../src/conventions/h-group/advanced/priority.js';
+import { get_clue_interp } from '../../src/conventions/h-group/clue-finder/clue-finder.js';
+import { CLUE_INTERP } from '../../src/conventions/h-group/h-constants.js';
+import { wireAction } from '../../src/live/protocol.ts';
+import logger from '../../src/tools/logger.js';
+import { replayHistory } from '../../src/tools/replay-history.js';
+import { globalModify } from '../../src/tools/util.js';
+import { getVariant } from '../../src/variants.js';
+
+logger.setLevel(logger.LEVELS.ERROR);
+
+/**
+ * @param {number | string} id
+ * @param {number} seat
+ * @param {number} [turns]
+ * @param {number} [level]
+ */
+async function replay(id, seat, turns, level = 16) {
+	const data = JSON.parse(readFileSync(new URL(`../fixtures/replays/${id}.json`, import.meta.url), 'utf8'));
+	const { playerNames = data.players, deck, actions, options } = data;
+	const variant = await getVariant(options.variantId ?? options.variant);
+	globalModify({ playerNames, variant, cache: new Map() });
+	const initial = new HGroup(new State(playerNames, seat, variant, options), true, undefined, level);
+	return replayHistory(initial, deck, actions, turns ?? actions.length);
+}
+
+test('2080923 reads the two-1 clue as a Trash Chop Move', async () => {
+	const game = await replay(2080923, 0);
+	assert.equal(game.lastMove, CLUE_INTERP.CM_TRASH);
+	assert.equal(requiredClueAction(game), undefined);
+	const move = await game.take_action();
+	assert.notDeepEqual(move, { type: ACTION.PLAY, target: 17 });
+	wireAction(game.state, move);
+});
+
+test('2080948 does not call Pink Double Bluff through a normal connection', async () => {
+	const game = await replay(2080948, 2);
+	assert.equal(requiredClueAction(game), undefined);
+	const move = await game.take_action();
+	assert.notDeepEqual(move, { type: ACTION.PLAY, target: 28 });
+	wireAction(game.state, move);
+});
+
+test('2081161 all seats read the 5 Stall and the target avoids the speculative blind play', async () => {
+	for (let seat = 0; seat < 4; seat++) {
+		const game = await replay(2081161, seat, 15);
+		assert.equal(game.lastMove, CLUE_INTERP.STALL_5, `seat ${seat + 1}`);
+		assert.equal(game.stalled_5, true);
+	}
+	const game = await replay(2081161, 3);
+	const { state, me, common } = game;
+	assert.equal(state.turn_count, 20);
+	assert.equal(state.deck[19].identity(), undefined);
+	assert.equal(common.waiting_connections.some(wc => wc.focus === 21), false);
+	assert.equal(me.thoughts[19].blind_playing, false);
+	const move = await game.take_action();
+	assert.notDeepEqual(move, { type: ACTION.PLAY, target: 19 });
+	wireAction(state, move);
+});
+
+test('level 25 keeps a historical 5 Stall and gives a direct fix after an earlier connection rewinds', async () => {
+	const before = await replay('level25-five-stall', 3, 18, 25);
+	assert.equal(before.lastMove, CLUE_INTERP.STALL_5);
+	const game = await replay('level25-five-stall', 3, 19, 25);
+	assert.ok(game.rewinds > before.rewinds);
+	assert.equal(game.advanced.clues.find(record => record.turn === 18)?.plan?.kind, '5 stall');
+	assert.equal(requiredClueAction(game), undefined);
+	const move = await game.take_action();
+	assert.deepEqual(move, { type: ACTION.COLOUR, value: game.state.variant.suits.indexOf('Green'), target: 0 });
+	wireAction(game.state, move);
+});
+
+test('level 25 Pink Trash Push does not ignite another player after the first blind response', async () => {
+	const game = await replay('level25-pink-trash-push', 2, 50, 25);
+	assert.equal(requiredClueAction(game), undefined);
+	const move = await game.take_action();
+	assert.notDeepEqual(move, { type: ACTION.PLAY, target: 43 });
+	wireAction(game.state, move);
+});
+
+test('level 25 Omni Priority requires the chosen and alternative cards to be playable', async () => {
+	const game = await replay('level25-omni-priority', 3, 31, 25);
+	assert.equal(requiredPriorityAction(game), undefined);
+	const move = await game.take_action();
+	assert.notDeepEqual(move, { type: ACTION.PLAY, target: 28 });
+	wireAction(game.state, move);
+});
+
+test('level 25 Priority preserves an Order Chop Move from the starting hand', async () => {
+	const game = await replay('level25-order-chop-move', 3, 3, 25);
+	const move = await game.take_action();
+	assert.deepEqual(move, { type: ACTION.PLAY, target: 14 });
+	wireAction(game.state, move);
+});
+
+test('level 25 Pink Priority drops a competing call when the next seat already attempts the blind play', async () => {
+	const before = await replay('level25-pink-priority', 2, 21, 25);
+	assert.equal(before.advanced.priority.find(signal => signal.turn === 21)?.order, 25);
+	const game = await replay('level25-pink-priority', 2, 22, 25);
+	assert.equal(requiredPriorityAction(game), undefined);
+	const move = await game.take_action();
+	assert.notDeepEqual(move, { type: ACTION.PLAY, target: 25 });
+	wireAction(game.state, move);
+});
+
+test('a low-score Pink 5 Save retains Pink Promise for the recipient', async () => {
+	const game = await replay('level25-pink-five-save', 1, 19, 25);
+	assert.equal(game.lastMove, CLUE_INTERP.SAVE);
+	assert.ok(game.me.thoughts[20].inferred.some(id => game.state.variant.suits[id.suitIndex] === 'Pink' && id.rank === 5));
+	assert.ok(game.me.thoughts[20].inferred.every(id => id.rank === 5));
+});
+
+test('level 25 Pink declines a bluff through a freshly touched connecting card', async () => {
+	const game = await replay('level25-pink-bluff', 2, 6, 25);
+	const green = game.state.variant.suits.indexOf('Green');
+	assert.equal(get_clue_interp(game, { type: CLUE.COLOUR, value: green, target: 1 }, 2, {}), undefined);
+	const move = await game.take_action();
+	assert.notDeepEqual(move, { type: ACTION.COLOUR, value: green, target: 1 });
+	wireAction(game.state, move);
+});
+
+test('level 25 Orange ranks 5 Stalls when a hand has no chop', async () => {
+	const game = await replay('level25-orange-stall', 3, 15, 25);
+	assert.ok(game.state.hands.some(hand => game.common.chop(hand) === undefined));
+	wireAction(game.state, await game.take_action());
+});
+
+test('seed 201 corrects a provisional self-finesse after the second Double Bluff response', async () => {
+	const afterFirst = await replay('seed-201-double-bluff', 0, 23);
+	assert.equal(afterFirst.common.waiting_connections.some(wc => wc.turn === 22 &&
+		wc.connections[wc.conn_index]?.order === 3), true);
+
+	const game = await replay('seed-201-double-bluff', 0);
+	assert.equal(game.common.waiting_connections.some(wc => wc.turn === 22), false);
+	assert.equal(game.me.thoughts[3].blind_playing, false);
+	const move = await game.take_action();
+	assert.notDeepEqual(move, { type: ACTION.PLAY, target: 3 });
+	wireAction(game.state, move);
+});
+
+test('Brown six-suit avoids a Yellow clue that would send the next seat into a false Dupe Discharge', async () => {
+	const game = await replay('strike-brown-6-16', 1, 33);
+	const clue = { type: CLUE.COLOUR, value: 1, target: 0 };
+	assert.equal(get_clue_interp(game, clue, 1, {}), undefined);
+	assert.deepEqual(await game.take_action(), { type: ACTION.RANK, value: 3, target: 0 });
+});
+
+test('Omni checks the second responder before giving a rank clue that can resemble a Double Bluff', async () => {
+	const game = await replay('strike-omni-16', 0);
+	const clue = { type: CLUE.RANK, value: 4, target: 3 };
+	assert.equal(get_clue_interp(game, clue, 0, {}), undefined);
+	const move = await game.take_action();
+	assert.notDeepEqual(move, { type: ACTION.RANK, value: 4, target: 3 });
+	wireAction(game.state, move);
+});
+
+test('all Omni seats keep the rank fix for known trash in a stalling situation', async () => {
+	for (let seat = 0; seat < 4; seat++) {
+		const game = await replay('strike-omni-16', seat, 23);
+		assert.equal(game.lastMove, CLUE_INTERP.FIX, `seat ${seat + 1}`);
+		assert.ok(game.common.thinksTrash(game.state, 0).includes(2), `seat ${seat + 1}`);
+	}
+});
+
+test('Black distinguishes a discard of privately known trash from a Positional Discard', async () => {
+	const game = await replay('strike-black-5-16', 0);
+	assert.equal(game.state.ourHand[3], 21);
+	assert.notEqual(game.me.thoughts[21].status, CARD_STATUS.CALLED_TO_PLAY);
+	assert.ok(game.common.waiting_connections.every(connection => connection.turn !== 39));
+	const move = await game.take_action();
+	assert.ok(move.type !== ACTION.PLAY || move.target !== 21);
+	wireAction(game.state, move);
+});
+
+test('Brown treats a routine discard of a now-dead chop move as ordinary when a positional target is hidden', async () => {
+	const game = await replay('strike-brown-6-16', 3);
+	assert.ok(game.common.waiting_connections.every(connection => connection.turn !== 66));
+	const move = await game.take_action();
+	assert.ok(move.type !== ACTION.PLAY || move.target !== 48);
+	wireAction(game.state, move);
+});
+
+test('Pink cancels an old bluff after the focus that justified it is discarded', async () => {
+	const game = await replay('strike-pink-6-16', 1);
+	assert.ok(game.common.waiting_connections.every(connection => connection.turn !== 37));
+	assert.notEqual(game.me.thoughts[19].status, CARD_STATUS.BLUFFED);
+	const move = await game.take_action();
+	assert.ok(move.type !== ACTION.PLAY || move.target !== 19);
+	wireAction(game.state, move);
+});
+
+test('Pink retains the rank save on chop without inventing a self-finesse', async () => {
+	const game = await replay('strike-pink-25', 1, 25, 25);
+	assert.equal(game.me.thoughts[7].blind_playing, false);
+	const move = await game.take_action();
+	assert.ok(move.type !== ACTION.PLAY || move.target !== 7);
+	wireAction(game.state, move);
+});
+
+test('the final-round fallback respects the last-strike limit on a blind chop move', async () => {
+	const game = await replay('strike-brown-16', 1);
+	assert.equal(game.state.strikes, 2);
+	assert.equal(game.state.cardsLeft, 0);
+	assert.equal(game.me.thoughts[22].status, CARD_STATUS.CM);
+	const move = await game.take_action();
+	assert.ok(move.type !== ACTION.PLAY || move.target !== 22);
+	wireAction(game.state, move);
+});
+
+test('early No Variant play avoids an optional clue that can duplicate its own clued 1s', async () => {
+	const game = await replay('quality-plain-1', 1, undefined, 1);
+	const move = await game.take_action();
+	assert.notDeepEqual(move, { type: ACTION.RANK, value: 1, target: 2 });
+	wireAction(game.state, move);
+});
+
+test('a chop-moved card needs literal playability or a subsequent play signal', async () => {
+	const game = await replay('quality-plain-10', 2, undefined, 10);
+	assert.equal(game.me.thoughts[11].status, CARD_STATUS.CM);
+	assert.equal(game.me.thinksPlayables(game.state, 2).includes(11), false);
+	const move = await game.take_action();
+	assert.ok(move.type !== ACTION.PLAY || move.target !== 11);
+	wireAction(game.state, move);
+});
+
+test('Brown keeps an older ancillary identity when the same giver later touches the visible duplicate', async () => {
+	const game = await replay('quality-brown-16', 3, 39);
+	const brown4 = { suitIndex: 4, rank: 4 };
+	assert.ok(game.me.thoughts[15].inferred.has(brown4));
+	assert.equal(game.me.thinksPlayables(game.state, 3).includes(15), false);
+});
+
+test('a failed play of a still-needed card does not start a Positional Misplay', async () => {
+	const game = await replay('quality-brown-16', 2);
+	assert.ok(game.common.waiting_connections.every(connection => connection.turn !== 40 ||
+		connection.connections[0].type !== 'positional'));
+});
+
+test('Black checks the clue target before choosing a disputed rank self-finesse', async () => {
+	const game = await replay('quality-black-5', 3);
+	assert.equal(get_clue_interp(game, { type: CLUE.RANK, value: 3, target: 0 }, 3, {}), undefined);
+	const move = await game.take_action();
+	assert.notDeepEqual(move, { type: ACTION.RANK, value: 3, target: 0 });
+	wireAction(game.state, move);
+});
+
+test('both Black cards stay protected when the colour clue is a multi-touch save', async () => {
+	for (let seat = 0; seat < 4; seat++) {
+		const game = await replay('quality-black-save', seat);
+		assert.equal(game.lastMove, CLUE_INTERP.SAVE, `seat ${seat + 1}`);
+		assert.ok(game.common.thoughts[4].saved);
+	}
+});
+
+test('a player who missed their Black finesse does not read their own play as a positional signal', async () => {
+	const game = await replay('quality-black-positional', 3);
+	assert.ok(game.common.waiting_connections.every(connection => connection.turn !== 48 ||
+		connection.connections[0].type !== 'positional'));
+});
+
+test('Rainbow leaves an old ancillary 1 alone after a blind play reveals a possible duplicate', async () => {
+	const game = await replay('quality-rainbow-1s', 3);
+	const move = await game.take_action();
+	assert.ok(move.type !== ACTION.PLAY || move.target !== 14);
+	wireAction(game.state, move);
+});
+
+test('No Variant plays the missing Purple 4 when every remaining turn must score', async () => {
+	const game = await replay('quality-final-round-304', 2);
+	assert.equal(game.state.endgameTurns, 3);
+	assert.equal(game.state.maxScore - game.state.score, 3);
+	assert.deepEqual(game.me.thinksPlayables(game.state, 2), []);
+	const move = await game.take_action();
+	assert.deepEqual(move, { type: ACTION.PLAY, target: 47 });
+	wireAction(game.state, move);
+});
