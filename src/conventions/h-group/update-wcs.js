@@ -281,6 +281,17 @@ export function resolve_card_retained(game, waiting_connection) {
 
 		logger.warn(`${state.playerNames[reacting]} didn't play into ${type}, removing inference ${logCard(inference)}`);
 
+		// A demonstrated first step and the recipient's trash discard can
+		// establish the chop move even when the rest of the connection fails.
+		const discardedFocus = game.last_actions[target];
+		if (waiting_connection.trashFinesse && !symmetric &&
+			discardedFocus?.type === 'discard' && !discardedFocus.failed && discardedFocus.order === focus &&
+			state.isBasicTrash(discardedFocus) &&
+			connections.slice(0, conn_index).some(step => step.type === 'finesse' &&
+				state.actionList.slice(action_index + 1).some(actions => actions.some(action =>
+					action.type === 'play' && action.playerIndex === step.reacting && action.order === step.order))))
+			return { remove: true, remove_finesse: true };
+
 		// Don't rewind if this is a symmetric connection that doesn't involve us
 		if (reacting !== state.ourPlayerIndex && (target === state.ourPlayerIndex || !(symmetric && connections.every((conn, i) => i < conn_index || conn.reacting !== state.ourPlayerIndex)))) {
 			const real_connects = getRealConnects(connections, conn_index);

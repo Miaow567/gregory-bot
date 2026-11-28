@@ -13,7 +13,7 @@ import { CLUE_INTERP } from '../../src/conventions/h-group/h-constants.js';
 import { wireAction } from '../../src/live/protocol.ts';
 import logger from '../../src/tools/logger.js';
 import { replayHistory } from '../../src/tools/replay-history.js';
-import { globalModify } from '../../src/tools/util.js';
+import { globalModify, performToAction } from '../../src/tools/util.js';
 import { getVariant } from '../../src/variants.js';
 
 logger.setLevel(logger.LEVELS.ERROR);
@@ -65,6 +65,30 @@ test('2081161 all seats read the 5 Stall and the target avoids the speculative b
 	const move = await game.take_action();
 	assert.notDeepEqual(move, { type: ACTION.PLAY, target: 19 });
 	wireAction(state, move);
+});
+
+test('2082754 retains the chop moves from a partly demonstrated Trash Finesse and avoids the Brown bomb', async () => {
+	for (let seat = 0; seat < 4; seat++) {
+		const game = await replay(2082754, seat, 44, 25);
+		assert.equal(game.common.thoughts[11].status, CARD_STATUS.CM, `Brown 3 in seat ${seat + 1}'s view`);
+		assert.equal(game.common.chop(game.state.hands[2]), 36, `chop in seat ${seat + 1}'s view`);
+		assert.ok(game.common.waiting_connections.every(wc => wc.focus !== 27), 'the incomplete connection should be gone');
+	}
+
+	const giver = await replay(2082754, 0, 44, 25);
+	const brown = { type: CLUE.COLOUR, value: giver.state.variant.suits.indexOf('Brown'), target: 2 };
+	assert.equal(get_clue_interp(giver, brown, 0, {}), undefined);
+	const clue = await giver.take_action();
+	assert.deepEqual(clue, { type: ACTION.COLOUR, value: giver.state.variant.suits.indexOf('Yellow'), target: 3 });
+	wireAction(giver.state, clue);
+
+	const observer = await replay(2082754, 1, 44, 25);
+	const action = performToAction(observer.state, clue, 0, observer.deck_ids);
+	assert.equal(action.type, 'clue');
+	const next = observer.handle_action(action).handle_action({ type: 'turn', num: 45, currentPlayerIndex: 1 });
+	const response = await next.take_action();
+	assert.deepEqual(response, { type: ACTION.DISCARD, target: 32 });
+	wireAction(next.state, response);
 });
 
 test('level 25 keeps a historical 5 Stall and gives a direct fix after an earlier connection rewinds', async () => {
