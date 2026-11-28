@@ -237,7 +237,19 @@ function trashClue(game, ctx) {
 	}
 	else if (!ctx.chop || ctx.clue.value !== 2 || ctx.clue.type !== CLUE.RANK) {
 		const matches = list.filter(order => order !== focus && same(focusId, visibleIdentity(game, ctx.observer, order)));
-		if (matches.length > 0 && !knownDuplicate(game, ctx.observer, focusId, [focus, ...ctx.hand]))
+		if (matches.length === 0 || knownDuplicate(game, ctx.observer, focusId, ctx.hand))
+			return;
+
+		// A normal rank play can get multiple suits even when one is duplicated.
+		const getsAnotherPlay = ctx.clue.type === CLUE.RANK && state.isPlayable(focusId) && ctx.fresh.some(order => {
+			const id = visibleIdentity(game, ctx.observer, order);
+			return id && !same(id, focusId) && state.isPlayable(id) && useful(game, ctx.observer, order);
+		});
+		// A playable clued predecessor also gives the clue an ordinary purpose.
+		const predecessor = { suitIndex: focusId.suitIndex, rank: focusId.rank - 1 };
+		const getsConnectedPlay = state.isPlayable(predecessor) && state.hands.some((hand, seat) => seat !== target &&
+			publicPlays(game, seat).some(order => same(visibleIdentity(game, ctx.observer, order), predecessor)));
+		if (!getsAnotherPlay && !getsConnectedPlay)
 			return signal('unknown dupe discharge', [step], [{ order: focus, status: CARD_STATUS.CALLED_TO_DC }], 1);
 	}
 }

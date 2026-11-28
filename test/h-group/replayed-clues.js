@@ -68,6 +68,31 @@ test('2081161 all seats read the 5 Stall and the target avoids the speculative b
 	wireAction(state, move);
 });
 
+test('2081473 and 2081488 keep useful Rainbow clues with duplicates from calling a discharge', async () => {
+	for (const [id, seat, turns, bomb] of [[2081473, 1, 1, 5], [2081488, 3, 3, 13]]) {
+		const game = await replay(id, seat, turns);
+		assert.equal(requiredClueAction(game), undefined, `replay ${id}`);
+		const move = await game.take_action();
+		assert.notDeepEqual(move, { type: ACTION.PLAY, target: bomb }, `replay ${id}`);
+	}
+});
+
+test('2082800 does not infer a Trust Finesse from an incidental Brown touch', async () => {
+	const giver = await replay(2082800, 0, 8, 25);
+	assert.ok(!giver.me.thinksPlayables(giver.state, 0).includes(3));
+	assert.deepEqual(await giver.take_action(), { type: ACTION.PLAY, target: 1 });
+
+	const responder = await replay(2082800, 2, 10, 25);
+	assert.equal(requiredPriorityAction(responder), undefined);
+	assert.notDeepEqual(await responder.take_action(), { type: ACTION.PLAY, target: 11 });
+});
+
+test('Brown seed 902 does not ask for an out-of-order fix with a missing connecting rank', async () => {
+	const game = await replay('quality-brown-out-of-order-902', 1, 5, 25);
+	assert.equal(game.advanced.fixes.length, 0);
+	assert.deepEqual(await game.take_action(), { type: ACTION.PLAY, target: 7 });
+});
+
 test('2082754 retains the chop moves from a partly demonstrated Trash Finesse and avoids the Brown bomb', async () => {
 	for (let seat = 0; seat < 4; seat++) {
 		const game = await replay(2082754, seat, 44, 25);

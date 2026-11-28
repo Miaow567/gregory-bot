@@ -111,6 +111,21 @@ function publicPlayableIds(game, order) {
 
 /**
  * @param {Game} game
+ * @param {number} giver
+ * @param {number} order
+ */
+function trustAlternative(game, giver, order) {
+	const { state, common } = game;
+	const card = common.thoughts[order];
+	// An inferred identity on an incidental touch may only be apparent to
+	// the observer. Trust requires an alternative the giver can know to play.
+	const playable = publicPlayableIds(game, order);
+	return playable.length > 0 && (card.focused || card.possible.every(id => state.isPlayable(id))) &&
+		playable.every(id => priorityClass(game, giver, id) <= 2);
+}
+
+/**
+ * @param {Game} game
  * @param {number} player
  * @param {number} order
  * @param {Identity} id
@@ -229,7 +244,7 @@ export function receivePriority(game, action) {
 	// doesn't make a play of an unknown card an intentional signal.
 	const trust = !same(known, played) && publicPlayableIds(game, order).length > 1 &&
 		publicPlayableIds(game, order).every(id => priorityClass(game, giver, id) > 2) &&
-		publicPlayableIds(game, stronger).every(id => priorityClass(game, giver, id) <= 2);
+		trustAlternative(game, giver, stronger);
 	if (!same(known, played) && !trust)
 		return;
 
@@ -370,8 +385,8 @@ export function choosePriorityPlay(game, fallback, pendingFinesse = false) {
 		const result = targetOfPriority(game, us, us, successor(id));
 		if (!result || result.kind === 'load clue')
 			continue;
-		if (!known && !publicPlayableIds(game, stronger).every(candidate =>
-			priorityClass(game, us, candidate) <= 2 && publicPlayableIds(game, order).every(id => priorityClass(game, us, id) > 2)))
+		if (!known && (!trustAlternative(game, us, stronger) ||
+			!publicPlayableIds(game, order).every(id => priorityClass(game, us, id) > 2)))
 			continue;
 		if (result.kind === 'priority bluff' && priorityClass(game, us, publicIdentity(game, stronger) ?? id) <= 2)
 			continue;

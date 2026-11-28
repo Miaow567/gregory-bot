@@ -8,4 +8,4 @@ The convention implementation uses the [H-Group reference](https://hanabi.github
 
 The two catalog files in `src/data/` come from [Hanabi Live](https://github.com/Hanabi-Live/hanabi-live) at [488fe1bb](https://github.com/Hanabi-Live/hanabi-live/commit/488fe1bb0e05875be76d78f3d257c06269f64fa6), under that project's GPL-3.0 license. The same revision's [wire contracts](https://github.com/Hanabi-Live/hanabi-live/tree/488fe1bb0e05875be76d78f3d257c06269f64fa6/server/protocol) describe the native client's requests and events.
 
-The numeric replay fixtures use the deal and recorded actions from Hanab Live games 2080923, 2080948, 2081161, 2082754, 2082801, and 2082809. The fixtures use generic player names and omit card notes.
+The numeric replay fixtures use the deal and recorded actions from Hanab Live games 2080923, 2080948, 2081161, 2081473, 2081488, 2082754, 2082800, 2082801, and 2082809. The fixtures use generic player names and omit card notes.

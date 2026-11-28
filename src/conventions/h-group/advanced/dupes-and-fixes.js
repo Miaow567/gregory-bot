@@ -105,6 +105,14 @@ export function outOfOrderRequest(game, ctx) {
 		return;
 	}
 
+	// A direct Out-of-Order Play Clue promises the entire sequence in the
+	// touched hand. One playable side touch alone doesn't establish that.
+	const { suitIndex, rank } = focusId;
+	for (let needed = state.play_stacks[suitIndex] + 1; needed < rank; needed++) {
+		if (!fresh.some(order => same(visibleIdentity(game, observer, order), { suitIndex, rank: needed })))
+			return;
+	}
+
 	const earlier = fresh.filter(o => o !== focus).filter(o => {
 		const id = visibleIdentity(game, observer, o);
 		return id && id.suitIndex === focusId.suitIndex && state.isPlayable(id);
