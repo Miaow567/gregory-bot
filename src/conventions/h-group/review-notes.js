@@ -170,6 +170,8 @@ export function annotateHands(game, notes) {
 				label = `Wait for the preceding play (${pending.plan.kind})`;
 			else if (elimination.length)
 				label = `Elimination candidate ${elimination.map(note => logCard(note.id)).join('/')}`;
+			else if (game.players[seat].chopMoveNeedsConfirmation(state, order))
+				label = thought.possible.every(id => state.isBasicTrash(id)) ? 'Safe to discard' : 'Chop moved. Wait for clearer play information';
 			else if (thought.saved && id)
 				label = `Likely known to ${state.playerNames[seat]} as ${logCard(id)}`;
 

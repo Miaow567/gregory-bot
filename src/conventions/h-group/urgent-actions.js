@@ -57,7 +57,10 @@ export function find_unlock(game, target) {
 			continue;
 
 		// See if we have the connecting card (should be certain)
-		const our_connecting = state.ourHand.find(o => me.thoughts[o].matches({ suitIndex, rank: rank - 1 }, { infer: true }));
+		const predecessor = { suitIndex, rank: rank - 1 };
+		const candidates = state.ourHand.filter(o =>
+			me.thoughts[o].matches(predecessor, { infer: true }) && !me.chopMoveNeedsConfirmation(state, o));
+		const our_connecting = candidates[0];
 		if (our_connecting === undefined)
 			continue;
 
@@ -67,7 +70,7 @@ export function find_unlock(game, target) {
 		if (known) {
 			// Reorder if unknown 1 (e.g. we have a good touch link for the last remaining 1)
 			if (unknown_1(state.deck[our_connecting])) {
-				const ordered_1s = order_1s(state, common, state.ourHand.filter(o => me.thoughts[o].matches({ suitIndex, rank: rank - 1 }, { infer: true })));
+				const ordered_1s = order_1s(state, common, candidates);
 
 				if (ordered_1s.length > 0)
 					return ordered_1s[0];

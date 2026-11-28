@@ -101,6 +101,24 @@ export class HGroup_Player extends Player {
 	}
 
 	/**
+	 * Whether a chop move still protects an uncertain play, even after an incidental touch.
+	 * @param {State} state
+	 * @param {number} order
+	 */
+	chopMoveNeedsConfirmation(state, order) {
+		const card = this.thoughts[order];
+		const chopMoved = card.status === CARD_STATUS.CM ||
+			(card.status === CARD_STATUS.CLUED && card.last_status === CARD_STATUS.CM);
+		if (!chopMoved || card.possible.every(id => state.isPlayable(id)))
+			return false;
+
+		// A focused play clue can establish a play without giving the literal identity.
+		const locked = card.info_lock?.intersect(card.possible);
+		return !(card.clued && card.focused &&
+			locked?.length > 0 && locked.every(id => state.isPlayable(id)));
+	}
+
+	/**
 	 * Returns playables in the given player's hand, according to this player.
 	 * @param {State} state
 	 * @param {number} playerIndex
@@ -113,10 +131,7 @@ export class HGroup_Player extends Player {
 
 		return playables.filter(o => {
 			const card = this.thoughts[o];
-			// A chop move protects the card. Good Touch can narrow its useful
-			// identities, but the original possibilities can still include trash.
-			if (card.status === CARD_STATUS.CM && !card.clued &&
-				!card.possible.every(id => state.isPlayable(id)))
+			if (this.chopMoveNeedsConfirmation(state, o))
 				return false;
 
 			if ((omni !== -1 || inverted) && card.clued && !card.blind_playing && !card.assume_playable &&

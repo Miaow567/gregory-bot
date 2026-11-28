@@ -5,7 +5,7 @@ import { PLAYER, setup, takeTurn } from '../test-utils.js';
 import * as ExAsserts from '../extra-asserts.js';
 import HGroup from '../../src/conventions/h-group.js';
 import { ACTION, CLUE } from '../../src/constants.js';
-import { ACTION_PRIORITY as PRIORITY } from '../../src/conventions/h-group/h-constants.js';
+import { ACTION_PRIORITY as PRIORITY, CLUE_INTERP } from '../../src/conventions/h-group/h-constants.js';
 import { CARD_STATUS } from '../../src/basics/Card.js';
 import { find_clues } from '../../src/conventions/h-group/clue-finder/clue-finder.js';
 import { determine_playable_card } from '../../src/conventions/h-group/action-helper.js';
@@ -16,6 +16,62 @@ import logger from '../../src/tools/logger.js';
 import { logPerformAction } from '../../src/tools/log.js';
 
 logger.setLevel(logger.LEVELS.ERROR);
+
+describe('play after a chop move', () => {
+	function afterIncidentalTouch() {
+		const game = setup(HGroup, [
+			['xx', 'xx', 'xx', 'xx', 'xx'],
+			['y2', 'b2', 'g3', 'g4', 'p2'],
+			['y1', 'b1', 'g1', 'p1', 'r5']
+		], {
+			level: { min: 4, max: 4 },
+			play_stacks: [2, 1, 1, 1, 1],
+			starting: PLAYER.CATHY,
+			clue_tokens: 1
+		});
+
+		takeTurn(game, 'Cathy clues 1 to Alice (slot 4)');
+		takeTurn(game, 'Alice discards b1 (slot 4)');
+		takeTurn(game, 'Bob clues red to Alice (slots 2,5)');
+		takeTurn(game, 'Cathy discards y1', 'y3');
+		takeTurn(game, 'Alice plays r3 (slot 2)');
+		takeTurn(game, 'Bob discards p2', 'p3');
+		takeTurn(game, 'Cathy discards p1', 'b3');
+		return game;
+	}
+
+	it('waits after an incidental clue, then plays when a direct clue confirms the card', async () => {
+		const game = afterIncidentalTouch();
+		const order = game.state.ourHand.at(-1);
+		const card = game.me.thoughts[order];
+		assert.equal(card.last_status, CARD_STATUS.CM);
+		ExAsserts.cardHasInferences(card, ['r4']);
+		assert.ok(card.possible.some(id => !game.state.isPlayable(id)));
+		assert.ok(!game.me.thinksPlayables(game.state, PLAYER.ALICE).includes(order));
+		assert.notDeepEqual(await game.take_action(), { type: ACTION.PLAY, target: order });
+
+		takeTurn(game, 'Alice discards p3 (slot 4)');
+		takeTurn(game, 'Bob discards g3', 'p4');
+		takeTurn(game, 'Cathy clues red to Alice (slot 5)');
+
+		assert.equal(game.lastMove, CLUE_INTERP.PLAY);
+		assert.ok(game.me.thoughts[order].possible.some(id => !game.state.isPlayable(id)));
+		assert.deepEqual(await game.take_action(), { type: ACTION.PLAY, target: order });
+	});
+
+	it('takes a fix clue as a correction and treats the revealed trash as discardable', async () => {
+		const game = afterIncidentalTouch();
+		const order = game.state.ourHand.at(-1);
+		takeTurn(game, 'Alice discards p3 (slot 4)');
+		takeTurn(game, 'Bob discards g3', 'p4');
+		takeTurn(game, 'Cathy clues 2 to Alice (slot 5)');
+
+		assert.equal(game.lastMove, CLUE_INTERP.FIX);
+		ExAsserts.cardHasInferences(game.me.thoughts[order], ['r2']);
+		assert.ok(game.me.thinksTrash(game.state, PLAYER.ALICE).includes(order));
+		assert.notDeepEqual(await game.take_action(), { type: ACTION.PLAY, target: order });
+	});
+});
 
 describe('trash chop move', () => {
 	it('will give a rank tcm for 1 card', () => {
