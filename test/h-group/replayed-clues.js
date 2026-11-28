@@ -327,3 +327,33 @@ test('No Variant plays the missing Purple 4 when every remaining turn must score
 	assert.deepEqual(move, { type: ACTION.PLAY, target: 47 });
 	wireAction(game.state, move);
 });
+
+test('2082809 uses chop-move evidence and leftmost ties to finish the Brown game', async () => {
+	for (const level of [16, 25]) {
+		const green = await replay(2082809, 3, 55, level);
+		const greenPlay = await green.take_action();
+		assert.deepEqual(greenPlay, { type: ACTION.PLAY, target: green.state.ourHand[0] }, `Green 5 at H${level}`);
+		assert.equal(greenPlay.target, 44);
+
+		const brown = await replay(2082809, 0, 56, level);
+		assert.equal(brown.state.endgameTurns, 2);
+		assert.equal(brown.me.thoughts[3].status, CARD_STATUS.CM);
+		assert.equal(brown.me.thoughts[3].provisional_chop_move, undefined);
+		const brownPlay = await brown.take_action();
+		assert.deepEqual(brownPlay, { type: ACTION.PLAY, target: 3 }, `Brown 5 at H${level}`);
+
+		const beforeYellow = await replay(2082809, 1, 56, level);
+		const action = performToAction(beforeYellow.state, brownPlay, 0, beforeYellow.deck_ids);
+		assert.equal(action.type, 'play');
+		const yellow = beforeYellow.handle_action(action).handle_action({ type: 'turn', num: 57, currentPlayerIndex: 1 });
+		assert.equal(yellow.state.score, 24);
+		assert.equal(yellow.state.strikes, 1);
+		assert.equal(yellow.state.endgameTurns, 1);
+		const yellowPlay = await yellow.take_action();
+		assert.deepEqual(yellowPlay, { type: ACTION.PLAY, target: yellow.state.ourHand[0] }, `Yellow 5 at H${level}`);
+		assert.equal(yellowPlay.target, 49);
+		const lastAction = performToAction(yellow.state, yellowPlay, 1, brown.deck_ids);
+		assert.equal(lastAction.type, 'play');
+		assert.equal(yellow.handle_action(lastAction).state.score, 25);
+	}
+});

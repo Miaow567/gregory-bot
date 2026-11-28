@@ -24,6 +24,7 @@ import * as path from 'path';
  * @typedef {import('../h-player.js').HGroup_Player} Player
  * @typedef {import('../../basics/Card.js').Card} Card
  * @typedef {import('../../basics/Card.js').ActualCard} ActualCard
+ * @typedef {import('../../basics/IdentitySet.js').IdentitySet} IdentitySet
  * @typedef {import('../../types.js').Clue} Clue
  * @typedef {import('../../types.js').SaveClue} SaveClue
  * @typedef {import('../../types.js').Identity} Identity
@@ -213,6 +214,43 @@ export function find_clue_givers(game, clue, giver) {
 
 /**
  * @param {Game} game
+ * @param {Identity[]} unseen
+ * @param {IdentitySet} winningIds
+ */
+function recoverFinalPlay({ state, common }, unseen, winningIds) {
+	const hand = state.ourHand;
+	if (unseen.length !== hand.length || !unseen.some(id => winningIds.has(id)))
+		return;
+
+	const candidates = hand.map(order => common.thoughts[order].possible);
+	const winningCounts = hand.map(() => 0);
+	/** @type {Identity[]} */
+	const placed = [];
+	/** @param {Identity[]} remaining */
+	const countPlacements = (remaining) => {
+		if (remaining.length === 0) {
+			for (const [slot, id] of placed.entries()) {
+				if (winningIds.has(id))
+					winningCounts[slot]++;
+			}
+			return;
+		}
+
+		const possible = candidates[placed.length];
+		for (const [index, id] of remaining.entries()) {
+			if (possible.has(id)) {
+				placed.push(id);
+				countPlacements(remaining.toSpliced(index, 1));
+				placed.pop();
+			}
+		}
+	};
+	countPlacements(unseen);
+	return Utils.maxOn(hand, order => winningCounts[hand.indexOf(order)], 0);
+}
+
+/**
+ * @param {Game} game
  */
 function guessFinalPlay(game) {
 	const { state, me } = game;
@@ -234,18 +272,43 @@ function guessFinalPlay(game) {
 		});
 	};
 
-	return Utils.maxOn(state.ourHand, order => {
+	const winningIds = state.base_ids.union(state.all_ids.filter(id => state.isPlayable(id) &&
+		canFinish(1, state.play_stacks.with(id.suitIndex, id.rank))));
+	/** @param {Identity} id */
+	const copiesLeft = id => Math.max(0, state.cardCount(id) - state.baseCount(id) -
+		visible.filter(card => card.matches(id)).length);
+	let bestOrder, bestChance = 0, bestSupported = false;
+	for (const order of state.ourHand) {
+		const card = me.thoughts[order];
 		let total = 0, playable = 0;
-		for (const id of me.thoughts[order].possible) {
-			const copies = Math.max(0, state.cardCount(id) - state.baseCount(id) -
-				visible.filter(card => card.matches(id)).length);
+		for (const id of card.possible) {
+			const copies = copiesLeft(id);
 			total += copies;
-			if (state.isPlayable(id) &&
-				canFinish(1, state.play_stacks.with(id.suitIndex, id.rank)))
+			if (winningIds.has(id))
 				playable += copies;
 		}
-		return total > 0 ? playable / total : 0;
-	}, 0);
+		if (playable === 0)
+			continue;
+
+		// A clue or established chop move is extra evidence when the literal
+		// odds match. If the evidence also matches, keep the leftmost slot.
+		const inferred = card.inferred.intersect(card.possible).filter(id => copiesLeft(id) > 0);
+		const supported = (card.clued || (card.status === CARD_STATUS.CM && card.provisional_chop_move === undefined)) &&
+			inferred.length > 0 && inferred.every(id => winningIds.has(id));
+		const chance = playable / total;
+		if (chance > bestChance || (chance === bestChance && supported && !bestSupported)) {
+			bestOrder = order;
+			bestChance = chance;
+			bestSupported = supported;
+		}
+	}
+	if (bestOrder !== undefined || state.cardsLeft !== 0)
+		return bestOrder;
+
+	// With an empty deck, the unaccounted cards must be in our hand. If
+	// private elimination missed a winning card, fit them to the shared clue information.
+	const unseen = state.all_ids.array.flatMap(id => Array.from({ length: copiesLeft(id) }, () => id));
+	return recoverFinalPlay(game, unseen, winningIds);
 }
 
 /**
