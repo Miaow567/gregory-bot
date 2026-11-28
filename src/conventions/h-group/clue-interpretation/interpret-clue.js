@@ -9,6 +9,7 @@ import { find_focus_possible } from './focus-possible.js';
 import { IllegalInterpretation, find_own_finesses, find_own_trash_finesses } from './own-finesses.js';
 import { assign_all_connections, inference_rank, find_symmetric_connections, generate_symmetric_connections, occams_razor, connection_score, is_intermediate_bluff_target, get_bluffable_ids, find_trash_finesses } from './connection-helper.js';
 import { hasInvertedSuit, isInverted, variantRegexes } from '../../../variants.js';
+import { brownChopReading } from '../variants/colour-tempo.js';
 import { orangeFixIds } from '../variants/orange.js';
 import { pinkPromise } from '../variants/pink.js';
 import { remove_finesse } from '../update-wcs.js';
@@ -478,13 +479,14 @@ export function interpret_clue(game, action) {
 		return game;
 	}
 
-	const loaded = common.thinksTrash(state, target).length > 0 || connectable_simple(game, state.nextPlayerIndex(giver), target);
-	logger.info('loaded?', loaded);
-
-
 	const focusResult = determine_focus(game, state.hands[target], common, list, giver, target, clue);
 	const { positional, focus, chop, focus_interp } = focusResult;
 	const focused_card = state.deck[focus];
+	const brownReading = brownChopReading(game, action, focusResult);
+	const loaded = brownReading === undefined ?
+		common.thinksTrash(state, target).length > 0 || connectable_simple(game, state.nextPlayerIndex(giver), target) :
+		brownReading === CLUE_INTERP.PLAY;
+	logger.info('loaded?', loaded);
 
 	common.updateThoughts(focus, (draft) => { draft.focused = true; });
 	const { fix, rewinded } = apply_good_touch(game, action, oldCommon.thoughts);

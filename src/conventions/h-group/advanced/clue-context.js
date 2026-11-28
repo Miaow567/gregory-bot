@@ -1,6 +1,8 @@
 import { CLUE } from '../../../constants.js';
 import { determine_focus, stall_severity } from '../hanabi-logic.js';
 import { isInverted, variantRegexes } from '../../../variants.js';
+import { CLUE_INTERP } from '../h-constants.js';
+import { brownChopReading } from '../variants/colour-tempo.js';
 import { directPlayClue, finessePositions, followingPlayers, knownDuplicate, literalIds, publicPlays, safeOrders, same, useful, visibleIdentity } from './table.js';
 
 /** @typedef {import('../../h-group.js').default} Game */
@@ -40,6 +42,7 @@ export function clueContext(game, action, observer = game.state.ourPlayerIndex) 
 	const lowScore = state.score < 2 * state.variant.suits.length;
 	return { ...result, action, observer, giver, target, hand, list, clue, fresh, focusId, ids, chopOrder: chop,
 		chopMove, positions, next, second, knownTrash, noInformation, rank5, lowScore, repeated, filledIn,
+		brownSave: brownChopReading(game, action, result) === CLUE_INTERP.SAVE,
 		severity: stall_severity(state, common, giver) };
 }
 

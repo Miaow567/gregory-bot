@@ -255,7 +255,7 @@ function doubleOrCharm(game, ctx) {
 	const burden = blindBurden(game, focusId, next, focus, list);
 	const route = connectionRoute(game, focusId, ctx);
 	if (game.level >= LEVEL.EJECTIONS_DISCHARGES && ctx.clue.type === CLUE.COLOUR &&
-		focusId.rank === 5 && ctx.fresh.includes(focus) && burden >= 2) {
+		!ctx.brownSave && focusId.rank === 5 && ctx.fresh.includes(focus) && burden >= 2) {
 		const step = blindStep(game, ctx, next, 1);
 		if (step)
 			return signal('5 color ejection', [step], [{ order: focus, ids: ids.filter(id => id.rank === 5) }], 2);

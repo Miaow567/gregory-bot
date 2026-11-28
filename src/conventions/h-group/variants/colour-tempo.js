@@ -1,10 +1,26 @@
 import { CLUE } from '../../../constants.js';
 import { colourableSuits, cardTouched } from '../../../variants.js';
-import { LEVEL } from '../h-constants.js';
+import { CLUE_INTERP, FOCUS_INTERP, LEVEL } from '../h-constants.js';
 import { is_trash_clue } from '../clue-interpretation/interpret-cm.js';
 
 /** @typedef {import('../../h-group.js').default} Game */
 /** @typedef {import('../../../basics/Action.ts').ClueAction} ClueAction */
+/** @typedef {import('../../../types.js').FocusResult} FocusResult */
+
+/**
+ * The default reading of a Brown colour clue focused on chop.
+ * @param {Game} game
+ * @param {ClueAction} action
+ * @param {FocusResult} focus
+ */
+export function brownChopReading({ state, common }, { clue, target }, { chop, focus_interp }) {
+	if (!chop || focus_interp !== FOCUS_INTERP.NORMAL || clue.type !== CLUE.COLOUR ||
+		colourableSuits(state.variant)[clue.value] !== 'Brown')
+		return;
+
+	// The Always Loaded Principle requires an action the table already knows about.
+	return common.thinksLoaded(state, target, { assume: false, symmetric: true }) ? CLUE_INTERP.PLAY : CLUE_INTERP.SAVE;
+}
 
 /**
  * @param {Game} game
