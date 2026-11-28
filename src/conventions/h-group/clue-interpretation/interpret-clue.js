@@ -809,7 +809,7 @@ export function interpret_clue(game, action) {
 		// If a trash finesse is possible, we must assume one
 		// if possible unless / until the finessed card is not playable.
 		const tcm_orders = interpret_tcm(game, action, focus, oldCommon, true);
-		perform_cm(state, common, tcm_orders);
+		perform_cm(state, common, tcm_orders, focus);
 
 		// Further, any play identities are illegal if they could also be trash finesse identities:
 		for (const fp of focus_possible.filter(p => p.interp === CLUE_INTERP.PLAY)) {
@@ -1055,14 +1055,14 @@ export function interpret_clue(game, action) {
 					simplest_connections = occams_razor(game, all_connections, state.ourPlayerIndex, focus);
 					if (all_connections.length > 0) {
 						const tcm_orders = interpret_tcm(game, action, focus, oldCommon, true);
-						perform_cm(state, common, tcm_orders);
+						perform_cm(state, common, tcm_orders, focus);
 					}
 				}
 			} else {
 				// If the target is not a valid trash finesse target, we should still interpret
 				// it as a trash chop move as we likely have the matching identity.
 				const tcm_orders = interpret_tcm(game, action, focus, oldCommon, true);
-				perform_cm(state, common, tcm_orders);
+				perform_cm(state, common, tcm_orders, focus);
 			}
 		}
 

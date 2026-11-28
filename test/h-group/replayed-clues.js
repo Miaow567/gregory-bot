@@ -9,6 +9,7 @@ import HGroup from '../../src/conventions/h-group.js';
 import { requiredClueAction } from '../../src/conventions/h-group/advanced/signals.js';
 import { requiredPriorityAction } from '../../src/conventions/h-group/advanced/priority.js';
 import { get_clue_interp } from '../../src/conventions/h-group/clue-finder/clue-finder.js';
+import { determine_focus } from '../../src/conventions/h-group/hanabi-logic.js';
 import { CLUE_INTERP } from '../../src/conventions/h-group/h-constants.js';
 import { wireAction } from '../../src/live/protocol.ts';
 import logger from '../../src/tools/logger.js';
@@ -71,6 +72,7 @@ test('2082754 retains the chop moves from a partly demonstrated Trash Finesse an
 	for (let seat = 0; seat < 4; seat++) {
 		const game = await replay(2082754, seat, 44, 25);
 		assert.equal(game.common.thoughts[11].status, CARD_STATUS.CM, `Brown 3 in seat ${seat + 1}'s view`);
+		assert.equal(game.common.thoughts[11].provisional_chop_move, undefined, 'the public trash discard confirmed the chop move');
 		assert.equal(game.common.chop(game.state.hands[2]), 36, `chop in seat ${seat + 1}'s view`);
 		assert.ok(game.common.waiting_connections.every(wc => wc.focus !== 27), 'the incomplete connection should be gone');
 	}
@@ -89,6 +91,24 @@ test('2082754 retains the chop moves from a partly demonstrated Trash Finesse an
 	const response = await next.take_action();
 	assert.deepEqual(response, { type: ACTION.DISCARD, target: 32 });
 	wireAction(next.state, response);
+});
+
+test('2082801 reads the same Red focus through an unresolved Trash Finesse', async () => {
+	for (const level of [16, 25]) {
+		for (let seat = 0; seat < 4; seat++) {
+			const game = await replay(2082801, seat, 1, level);
+			const hand = game.state.hands[3];
+			const red = { type: CLUE.COLOUR, value: game.state.variant.suits.indexOf('Red') };
+			assert.equal(determine_focus(game, hand, game.common, [13, 12], 1, 3, red).focus, 12, `H${level}, seat ${seat + 1}`);
+		}
+
+		const game = await replay(2082801, 3, 3, level);
+		assert.equal(game.common.thoughts[12].focused, true);
+		assert.equal(game.common.thoughts[13].focused, false);
+		const move = await game.take_action();
+		assert.deepEqual(move, { type: ACTION.PLAY, target: 12 });
+		wireAction(game.state, move);
+	}
 });
 
 test('level 25 keeps a historical 5 Stall and gives a direct fix after an earlier connection rewinds', async () => {

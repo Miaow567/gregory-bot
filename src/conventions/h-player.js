@@ -34,13 +34,21 @@ export class HGroup_Player extends Player {
 	/**
 	 * Returns the index (0-indexed) of the chop card, or -1 if the hand doesn't have a chop.
 	 * @param {number[]} hand
+	 * @param {State} [clueState] Use only established protection when reading a clue.
 	 */
-	chopIndex(hand) {
+	chopIndex(hand, clueState) {
 		for (let i = hand.length - 1; i >= 0; i--) {
-			if (this.thoughts[hand[i]].status !== undefined)
+			const { status, provisional_chop_move } = this.thoughts[hand[i]];
+			if (status === undefined)
+				return i;
+			if (clueState === undefined || status !== CARD_STATUS.CM || provisional_chop_move === undefined)
 				continue;
 
-			return i;
+			const source = this.thoughts[provisional_chop_move];
+			const knownTrash = clueState.hands.some(hand => hand.includes(provisional_chop_move)) &&
+				source.possible.length > 0 && source.possible.every(id => clueState.isBasicTrash(id));
+			if (!knownTrash)
+				return i;
 		}
 		return -1;
 	}
@@ -48,9 +56,10 @@ export class HGroup_Player extends Player {
 	/**
 	 * Returns the chop card, or undefined if the hand doesn't have a chop.
 	 * @param {number[]} hand
+	 * @param {State} [clueState] Use only established protection when reading a clue.
 	 */
-	chop(hand) {
-		return hand[this.chopIndex(hand)];
+	chop(hand, clueState) {
+		return hand[this.chopIndex(hand, clueState)];
 	}
 
 	/**
@@ -72,9 +81,10 @@ export class HGroup_Player extends Player {
 	 * Returns the distance that a card is left of chop, ignoring previously-clued cards.
 	 * @param {number[]} hand
 	 * @param {number} order
+	 * @param {State} [clueState]
 	 */
-	chopDistance(hand, order) {
-		const chop = this.chop(hand);
+	chopDistance(hand, order, clueState) {
+		const chop = this.chop(hand, clueState);
 
 		let dist = 0, counting = false;
 

@@ -11,9 +11,26 @@ import { ACTION, CLUE } from '../../src/constants.js';
 import { find_clues } from '../../src/conventions/h-group/clue-finder/clue-finder.js';
 import { determine_playable_card } from '../../src/conventions/h-group/action-helper.js';
 import { find_urgent_actions } from '../../src/conventions/h-group/urgent-actions.js';
-import { ACTION_PRIORITY } from '../../src/conventions/h-group/h-constants.js';
+import { ACTION_PRIORITY, CLUE_INTERP } from '../../src/conventions/h-group/h-constants.js';
 
 logger.setLevel(logger.LEVELS.ERROR);
+
+it('keeps a rank 5 save on chop while a Trash Finesse is unresolved', () => {
+	const game = setup(HGroup, [
+		['r5', 'p3', 'g4', 'b1'],
+		['p4', 'g2', 'r4', 'y1'],
+		['g1', 'y1', 'b1', 'b2'],
+		['xx', 'xx', 'xx', 'xx']
+	], { ourPlayerIndex: PLAYER.DONALD, level: { min: 25 } });
+	const chop = game.state.ourHand.at(-1);
+	takeTurn(game, 'Alice clues blue to Donald (slot 2)');
+	assert.equal(game.common.thoughts[chop].status, CARD_STATUS.CM);
+
+	takeTurn(game, 'Bob clues 5 to Donald (slots 3,4)');
+
+	assert.equal(game.lastMove, CLUE_INTERP.SAVE);
+	assert.equal(game.common.thoughts[chop].focused, true);
+});
 
 describe('giving trash order chop move', () => {
 	it('will find a tocm to the next player', () => {

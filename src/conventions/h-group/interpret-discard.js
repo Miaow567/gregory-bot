@@ -250,6 +250,13 @@ export function interpret_discard(game, action) {
 	// Need to check for TOCM before the discard is processed.
 	const tocm_orders = game.level >= LEVEL.TRASH_MOVES ? check_tocm(game, action) : [];
 
+	if (!failed && state.isBasicTrash(identity)) {
+		for (const other of state.hands[playerIndex]) {
+			if (common.thoughts[other].provisional_chop_move === order)
+				common.updateThoughts(other, draft => { draft.provisional_chop_move = undefined; });
+		}
+	}
+
 	const newGame = Basics.onDiscard(game, action);
 	Basics.mutate(game, newGame);
 

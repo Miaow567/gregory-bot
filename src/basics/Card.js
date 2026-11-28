@@ -173,6 +173,9 @@ export class Card extends ActualCard {
 	/** @type {typeof CARD_STATUS[keyof typeof CARD_STATUS] | undefined} */
 	last_status;
 
+	/** @type {number | undefined} Focus of the Trash Finesse that tentatively protected this card. */
+	provisional_chop_move;
+
 	// Boolean flags about the state of the card
 	focused = false;
 	reset = false;			// Whether the card has previously lost all inferences
@@ -273,6 +276,8 @@ export class Card extends ActualCard {
 	updateStatus(status) {
 		this.last_status = this.status;
 		this.status = status;
+		if (status === CARD_STATUS.CM)
+			this.provisional_chop_move = undefined;
 	}
 
 	revertStatus() {

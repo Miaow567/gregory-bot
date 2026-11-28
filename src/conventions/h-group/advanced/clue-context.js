@@ -25,7 +25,7 @@ export function clueContext(game, action, observer = game.state.ourPlayerIndex) 
 	const focusId = visibleIdentity(game, observer, result.focus);
 	const next = state.nextPlayerIndex(giver);
 	const second = state.nextPlayerIndex(next);
-	const chop = common.chop(hand);
+	const chop = common.chop(hand, state);
 	const assumedOnes = clue.type === CLUE.RANK && clue.value === 1 && fresh.includes(result.focus) && state.includesVariant(variantRegexes.pinkish);
 	const trashCandidates = assumedOnes ? ids.filter(id => id.rank === 1) : ids;
 	const knownTrash = trashCandidates.length > 0 && trashCandidates.every(id =>

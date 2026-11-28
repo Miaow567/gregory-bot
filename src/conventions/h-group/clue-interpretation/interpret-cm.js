@@ -103,7 +103,7 @@ export function interpret_5cm(game, target, focus_order, clue, oldCommon) {
 
 	logger.info('interpreting potential 5cm');
 	const hand = state.hands[target];
-	const chopIndex = oldCommon.chopIndex(hand);
+	const chopIndex = oldCommon.chopIndex(hand, state);
 
 	const oldest_5 = hand.findLast((o, i) => ((card = state.deck[o]) =>
 		i <= chopIndex && card.newly_clued && card.clues.some(clue => clue.type === CLUE.RANK && clue.value === 5))());
@@ -111,7 +111,7 @@ export function interpret_5cm(game, target, focus_order, clue, oldCommon) {
 	if (oldest_5 === undefined)
 		return [];
 
-	const distance_from_chop = oldCommon.chopDistance(hand, oldest_5);
+	const distance_from_chop = oldCommon.chopDistance(hand, oldest_5, state);
 
 	if (distance_from_chop === 1) {
 		const order = state.hands[target][chopIndex];
@@ -235,14 +235,16 @@ export function interpret_tccm(game, oldCommon, target, list, focused_card) {
  * @param {State} state
  * @param {Player} player
  * @param {number[]} cm_orders
+ * @param {number} [provisionalFocus]
  */
-export function perform_cm(state, player, cm_orders) {
+export function perform_cm(state, player, cm_orders, provisionalFocus) {
 	for (const order of cm_orders) {
 		const { inferred } = player.thoughts[order];
 		player.updateThoughts(order, (draft) => {
 			// Remove all commonly trash identities
 			draft.inferred = inferred.subtract(inferred.filter(i => isTrash(state, player, i, order, { infer: true })));
 			draft.updateStatus(CARD_STATUS.CM);
+			draft.provisional_chop_move = provisionalFocus;
 		});
 	}
 }

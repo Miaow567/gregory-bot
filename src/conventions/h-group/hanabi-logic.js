@@ -39,7 +39,7 @@ import { brownDoubleClue, brownPosition, omniMudClue } from './variants/colour-t
  * @returns The order of the trash pushed card or -1 if no card is trash pushed.
  */
 export function interpret_tp(game, hand, player, list, giver, target, clue) {
-	const chopIndex = player.chopIndex(hand);
+	const chopIndex = player.chopIndex(hand, game.state);
 	if (chopIndex === -1)
 		return -1;
 	const chop = hand[chopIndex];
@@ -47,16 +47,8 @@ export function interpret_tp(game, hand, player, list, giver, target, clue) {
 		return -1;
 
 	// If this is a trash push, find the focused card which is the new chop after the clue.
-	let tp_focus = -1;
-	for (let i = chopIndex - 1; i >= 0; i--) {
-		if (player.thoughts[hand[i]].status !== undefined)
-			continue;
-		if (list.includes(hand[i]))
-			continue;
-		tp_focus = hand[i];
-		break;
-	}
-	if (tp_focus === -1)
+	const tp_focus = player.chop(hand.slice(0, chopIndex).filter(order => !list.includes(order)), game.state);
+	if (tp_focus === undefined)
 		return -1;
 
 	// Check if the clued card is a trash clue.
@@ -81,7 +73,8 @@ export function interpret_tp(game, hand, player, list, giver, target, clue) {
  */
 export function determine_focus(game, hand, player, list, giver, target, clue) {
 	const { common, state } = game;
-	const chop = player.chop(hand);
+	// Tentative discard protection cannot change a later clue's shared focus.
+	const chop = player.chop(hand, state);
 	const specialTempo = variantTempo(game, { type: 'clue', list, giver, target, clue });
 	if (specialTempo)
 		return { focus: specialTempo.orders[0], chop: false, positional: true, focus_interp: FOCUS_INTERP.VARIANT_TEMPO };

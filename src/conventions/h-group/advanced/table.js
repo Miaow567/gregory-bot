@@ -128,7 +128,7 @@ export function directPlayClue(game, observer, target, order, assumePlayable = f
 		return;
 
 	const hand = state.hands[target];
-	const chop = common.chop(hand);
+	const chop = common.chop(hand, state);
 	for (const clue of state.allValidClues(target)) {
 		const list = state.clueTouched(hand, clue);
 		if (!list.includes(order))

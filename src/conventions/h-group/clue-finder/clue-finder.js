@@ -326,7 +326,7 @@ export function get_clue_interp(game, clue, giver, options) {
 
 	switch (interp) {
 		case CLUE_INTERP.CM_5: {
-			const chopIndex = game.common.chopIndex(hand);
+			const chopIndex = game.common.chopIndex(hand, state);
 			const oldest_5 = hand.findLast((o, i) => ((card = hypo_game.state.deck[o]) =>
 				i <= chopIndex && card.newly_clued && card.clues.some(clue => clue.type === CLUE.RANK && clue.value === 5))());
 
@@ -344,7 +344,7 @@ export function get_clue_interp(game, clue, giver, options) {
 		case CLUE_INTERP.SAVE:
 			if (chop && focused_card.rank === 2) {
 				const copies = visibleFind(state, giver_player, focused_card);
-				const chops = state.hands.map(hand => common.chop(hand));
+				const chops = state.hands.map(hand => common.chop(hand, state));
 
 				if (game.level >= LEVEL.CONTEXT && giver === state.ourPlayerIndex && target !== state.nextPlayerIndex(giver)) {
 					const risk = duplicationRisk(game, giver, focused_card);
@@ -533,11 +533,11 @@ export function find_clues(game, options = {}) {
 	if (giver === state.ourPlayerIndex && game.level >= LEVEL.STALLING && stall_clues[STALL_INDICES[CLUE_INTERP.STALL_5]].length > 1) {
 		const dists = stall_clues[STALL_INDICES[CLUE_INTERP.STALL_5]].map(clue => {
 			const hand = state.hands[clue.target];
-			const chopIndex = common.chopIndex(hand);
+			const chopIndex = common.chopIndex(hand, state);
 			const touched = state.clueTouched(hand, clue);
 			const oldest_5 = hand.findLast((o, i) => i < chopIndex && touched.includes(o) && !state.deck[o].clued);
 
-			return oldest_5 === undefined ? Infinity : common.chopDistance(hand, oldest_5);
+			return oldest_5 === undefined ? Infinity : common.chopDistance(hand, oldest_5, state);
 		});
 
 		const closest_5_dist = Math.min(...dists);

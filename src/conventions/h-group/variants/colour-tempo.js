@@ -71,7 +71,7 @@ export function brownPosition(game, action) {
 		!common.thoughts[order].possible.has(identity) || !state.isPlayable(identity))
 		return;
 
-	const chop = common.chop(hand);
+	const chop = common.chop(hand, state);
 	const oldestNew = hand.findLastIndex(o => list.includes(o) && !state.deck[o].clued);
 	const trashPush = list.includes(chop) && hand.slice(0, hand.indexOf(chop)).some(o =>
 		!list.includes(o) && common.thoughts[o].status === undefined);
