@@ -43,6 +43,7 @@ const colours = JSON.parse(readFileSync(new URL('./data/suits.json', import.meta
 const invertedSuits = new Set(colours.filter(suit => suit.inverted).map(suit => suit.name));
 const liveVariants = new Set([
 	'No Variant',
+	...[3, 4, 5, 6].map(count => `White (${count} Suits)`),
 	...['Rainbow', 'Black', 'Pink', 'Brown', 'Omni', 'Orange']
 		.flatMap(name => [5, 6].map(count => `${name} (${count} Suits)`))
 ]);

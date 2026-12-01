@@ -441,7 +441,8 @@ function observedSignal(game, record, action) {
 	}
 
 	if (game.level >= LEVEL.EJECTIONS_DISCHARGES) {
-		if (offset === 1 && ctx.clue.type === CLUE.COLOUR && !ctx.brownSave && ctx.fresh.includes(focus)) {
+		if (offset === 1 && ctx.clue.type === CLUE.COLOUR && !ctx.brownSave && ctx.fresh.includes(focus) &&
+			game.state.variant.suits.length !== 3) {
 			const fives = ids.filter(id => id.rank === 5 && wasAway(record, id) >= 2);
 			if (fives.length)
 				return { kind: '5 color ejection', effects: [{ order: focus, ids: fives, unlock: true }] };

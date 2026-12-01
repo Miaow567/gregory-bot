@@ -49,6 +49,8 @@ function isStall(game, action, focusResult, severity, prev_game, loaded) {
 
 	if (severity === 0)
 		return;
+	if (clue.type === CLUE.RANK && clue.value === 5 && state.variant.suits.length === 3)
+		return;
 
 	// Save clue, not a stall
 	if (chop && (clue.type === CLUE.COLOUR ? colour_save : rank_save)(game, state.deck[focus], action, focus, loaded))

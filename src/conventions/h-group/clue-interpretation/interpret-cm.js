@@ -98,7 +98,7 @@ export function interpret_5cm(game, target, focus_order, clue, oldCommon) {
 	const focused_card = state.deck[focus_order];
 
 	// 5cm can't be done in early game for now
-	if (clue.type !== CLUE.RANK || clue.value !== 5 || !focused_card.newly_clued || state.early_game)
+	if (clue.type !== CLUE.RANK || clue.value !== 5 || !focused_card.newly_clued || state.early_game || state.variant.suits.length === 3)
 		return [];
 
 	logger.info('interpreting potential 5cm');

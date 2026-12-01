@@ -282,9 +282,17 @@ function doubleOrCharm(game, ctx) {
 		return;
 	const fp1 = ctx.positions[next][0];
 	// The clue's positive touches are excluded from the target's second blind-play.
-	const fp2 = ctx.positions[second].find(order => second !== target || !list.includes(order));
+	const secondPositions = second === target ? ctx.positions[second].filter(order => !list.includes(order)) : ctx.positions[second];
+	const fp2 = secondPositions[0];
 	const first = visibleIdentity(game, observer, fp1);
 	const secondId = visibleIdentity(game, observer, fp2);
+	// A loaded White chop clue can start with a layered finesse in the
+	// recipient's hand. Seeing both predecessors supports waiting for them.
+	if (!first && ctx.chop && ctx.clue.type === CLUE.RANK && state.variant.suits.includes('White') &&
+		second === target && gap >= 2 && publicPlays(game, target).length > 0 &&
+		secondId?.suitIndex === focusId.suitIndex && state.isPlayable(secondId) &&
+		same(visibleIdentity(game, observer, secondPositions[1]), { ...secondId, rank: secondId.rank + 1 }))
+		return;
 	const firstConnecting = first && same(first, { suitIndex: focusId.suitIndex, rank: focusId.rank - 1 });
 	const existingConnector = route?.some(step => !step.blind);
 	const compatibleFirst = ctx.observer !== giver && route?.[0]?.blind && route[0].order === fp1;
@@ -359,7 +367,8 @@ function occupiedOrSuboptimal(game, ctx) {
  */
 export function classifyClue(game, ctx) {
 	const { state, common } = game;
-	if (ctx.focus_interp === FOCUS_INTERP.VARIANT_TEMPO)
+	if (ctx.focus_interp === FOCUS_INTERP.VARIANT_TEMPO ||
+		(state.variant.suits.length === 3 && (ctx.rank5 || ctx.focusId?.rank === 5)))
 		return;
 	const orangeFix = ctx.chop && orangeColour(state.variant, ctx.clue);
 	if (orangeFix || ctx.focusId && isInverted(state.variant, ctx.focusId) && orangeTrashReading(game, ctx)) {

@@ -21,8 +21,8 @@ test('level-25 launcher starts three Gregory processes with independent notes', 
 test('level-16 setup uses the existing credentials for all three bots', { timeout: 45_000 }, t =>
 	playOpening(t, 16));
 
-for (const variant of ['Rainbow', 'Black', 'Pink', 'Brown', 'Omni', 'Orange']) {
-	for (const suits of [5, 6]) {
+for (const variant of ['Rainbow', 'Black', 'Pink', 'Brown', 'Omni', 'Orange', 'White']) {
+	for (const suits of variant === 'White' ? [3, 4, 5, 6] : [5, 6]) {
 		const name = `${variant} (${suits} Suits)`;
 		test(`three level-16 bots play ${name} over WebSocket`, { timeout: 45_000 }, t => playOpening(t, 16, name));
 		test(`three level-25 bots play ${name} over WebSocket`, { timeout: 45_000 }, t => playOpening(t, 25, name));
@@ -39,7 +39,10 @@ async function playOpening(t, level, variantName = 'No Variant') {
 	const variant = await getVariant(variantName);
 	const special = variant.shortForms.at(-1);
 	const first = [`${special}2`, 'r1', 'b3', 'y2', 'g4', 'y4', 'b1', 'r2', 'g1', `${special}1`, `${special}5`, 'g2', 'y1', 'r3', 'b2'];
-	const deck = first.map(card => ({ suitIndex: variant.shortForms.indexOf(card[0]), rank: Number(card[1]) }));
+	const deck = first.map(([suit, rank]) => ({
+		suitIndex: variant.shortForms.indexOf(variant.shortForms.includes(suit) ? suit : suit === 'y' ? 'r' : 'b'),
+		rank: Number(rank)
+	}));
 	for (let suitIndex = 0; suitIndex < variant.suits.length; suitIndex++) {
 		for (let rank = 1; rank <= 5; rank++) {
 			const id = { suitIndex, rank };

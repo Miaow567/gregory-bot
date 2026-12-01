@@ -219,6 +219,7 @@ export function find_own_finesses(game, action, focus, identity, looksDirect, ig
 	const { common, state } = game;
 	const { giver, target, clue } = action;
 	const { suitIndex, rank } = identity;
+	assumeTruth ||= rank === 5 && state.variant.suits.length === 3;
 
 	if (giver === state.ourPlayerIndex && ignorePlayer === -1)
 		throw new IllegalInterpretation('cannot finesse ourselves.');

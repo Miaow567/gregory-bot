@@ -36,7 +36,9 @@ export function save_clue_value(game, hypo_game, save_clue, all_clues) {
 	const { target, result, safe } = save_clue;
 	const { chop_moved } = result;
 
-	const old_chop = common.chop(state.hands[target]);
+	const old_chop = common.chop(state.hands[target], state);
+	if (old_chop === undefined)
+		return -10;
 	const old_chop_card = state.deck[old_chop];
 
 	if (chop_moved.length === 0) {

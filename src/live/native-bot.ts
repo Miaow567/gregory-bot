@@ -196,7 +196,7 @@ export class NativeBot {
 			return;
 		const { name, id, suits, stackSize = 5 } = init.variant.variant;
 		if (!isSupportedLiveVariant(name) || stackSize !== 5 || init.options.detrimentalCharacters || init.characters?.length)
-			throw new Error(`Unsupported table rules for ${name}. Choose No Variant, Rainbow, Black, Pink, Brown, Omni or Orange without detrimental characters.`);
+			throw new Error(`Unsupported table rules for ${name}. Choose No Variant, White, Rainbow, Black, Pink, Brown, Omni or Orange without detrimental characters.`);
 		const variant = await getVariant(name);
 		if ((id !== undefined && id !== variant.id) ||
 			(suits && (suits.length !== variant.suits.length || suits.some((suit, index) => suit !== variant.suits[index]))))

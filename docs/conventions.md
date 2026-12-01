@@ -34,7 +34,8 @@ A ready finesse takes priority over routine saves, ordinary plays, and endgame s
 | Black | Single-copy counts and Black save rules. |
 | Pink | Pink Promise, the 1's Assumption, Pink fixes, and positional tempo. |
 | Brown | Colour saves, loaded plays, rightmost tempo focus, immediate double clue inversion, and rank positional clues. |
+| White | White cards take rank clues only. The Always Loaded Principle applies to rank 3 and 4 on chop. Three-suit White uses Full Finesse for 5s and skips 3 Bluffs. |
 | Omni | Pink conventions, Soft Good Touch, and Mud Clues using eligible cards from oldest to newest. |
 | Orange | Inverted play and discard requests, chop fixes, accidental plays from chop, Orange finesses, rank play assumptions, and supported Orange bluffs and discharges. |
 
-Each named variant is supported in its standard five- and six-suit form. Dark and mixed variants have separate rules. Orange's layered discards and less common bluff combinations have limited coverage. [Brown](https://hanabi.github.io/variant-specific/brown) · [Omni](https://hanabi.github.io/variant-specific/omni) · [Orange](https://hanabi.github.io/variant-specific/orange)
+White is supported with three to six suits. The other named variants are supported in their standard five- and six-suit forms. Dark and mixed variants have separate rules. Orange's layered discards and less common bluff combinations have limited coverage. [Brown](https://hanabi.github.io/variant-specific/brown) · [White](https://hanabi.github.io/variant-specific/white) · [3 Suits](https://hanabi.github.io/variant-specific/3-suits) · [Omni](https://hanabi.github.io/variant-specific/omni) · [Orange](https://hanabi.github.io/variant-specific/orange)

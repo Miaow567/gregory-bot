@@ -483,9 +483,15 @@ export function interpret_clue(game, action) {
 	const { positional, focus, chop, focus_interp } = focusResult;
 	const focused_card = state.deck[focus];
 	const brownReading = brownChopReading(game, action, focusResult);
-	const loaded = brownReading === undefined ?
-		common.thinksTrash(state, target).length > 0 || connectable_simple(game, state.nextPlayerIndex(giver), target) :
-		brownReading === CLUE_INTERP.PLAY;
+	const whiteRankOnChop = chop && focus_interp === FOCUS_INTERP.NORMAL && state.variant.suits.includes('White') &&
+		clue.type === CLUE.RANK && (clue.value === 3 || clue.value === 4);
+	let loaded;
+	if (brownReading !== undefined)
+		loaded = brownReading === CLUE_INTERP.PLAY;
+	else if (whiteRankOnChop)
+		loaded = common.thinksLoaded(state, target, { assume: false, symmetric: true });
+	else
+		loaded = common.thinksTrash(state, target).length > 0 || connectable_simple(game, state.nextPlayerIndex(giver), target);
 	logger.info('loaded?', loaded);
 
 	common.updateThoughts(focus, (draft) => { draft.focused = true; });

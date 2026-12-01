@@ -210,7 +210,7 @@ export function stall_severity(state, player, giver, new_player = player) {
 export function rankPlayBlocked(game, clue, positional) {
 	const { state } = game;
 	return !positional && game.level >= LEVEL.FIVE_TECH && clue.type === CLUE.RANK && clue.value === 5 &&
-		state.score < 2 * state.variant.suits.length;
+		state.variant.suits.length !== 3 && state.score < 2 * state.variant.suits.length;
 }
 
 /**

@@ -1,6 +1,6 @@
 # Gregory H-Group bot
 
-Gregory plays cooperative Hanabi on Hanab Live. Choose any H-Group level from **1 to 25** before a game. The bot supports **No Variant** and the **5- and 6-suit** versions of Rainbow, Black, Pink, Brown, Omni, and Orange. [H-Group learning path](https://hanabi.github.io/learning-path) · [Hanab Live bot documentation](https://github.com/Hanabi-Live/hanabi-live/blob/main/docs/features.md#bots)
+Gregory plays cooperative Hanabi on Hanab Live. Choose any H-Group level from **1 to 25** before a game. The bot supports **No Variant**, **White with 3 to 6 suits**, and the **5- and 6-suit** versions of Rainbow, Black, Pink, Brown, Omni, and Orange. [H-Group learning path](https://hanabi.github.io/learning-path) · [Hanab Live bot documentation](https://github.com/Hanabi-Live/hanabi-live/blob/main/docs/features.md#bots)
 
 ## Start the three bots at level 25
 

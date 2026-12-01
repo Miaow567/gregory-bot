@@ -232,6 +232,8 @@ export function rank_save(game, identity, action, focus, loaded) {
 
 	if (!focus_thoughts.possible.has(identity))
 		return false;
+	if (rank === 5 && state.variant.suits.length === 3)
+		return false; // Five clues use Full Finesse in three suits.
 
 	// Don't consider save on k3, k4 (or dark i3, i4) with rank
 	if (/Black|Dark Pink/.test(state.variant.suits[suitIndex]) && (rank === 3 || rank === 4))

@@ -67,6 +67,8 @@ export function valid_bluff(game, action, blind, truth, reacting, connected, sym
 	return game.level >= LEVEL.BLUFFS &&
 		state.nextPlayerIndex(giver) === reacting &&					// must be bluff seat
 		connected.length === 1 &&											// must not be delayed
+		!(state.variant.suits.length === 3 && (clue.type === CLUE.RANK ? clue.value === 5 :
+			state.deck[connected[0]].rank === 5 || game.common.thoughts[connected[0]].possible.every(id => id.rank === 5))) &&
 		(symmetric || (clue.type === CLUE.RANK && clue.value !== nextCard.rank) ||
 			blind.rank === state.base_ids.maxStackRank ||
 			!game.common.thoughts[connected[0]].possible.has(nextCard)) &&	// must disconnect
@@ -171,7 +173,7 @@ export function find_trash_finesses(game, action, focus, connections, identity) 
 export function is_intermediate_bluff_target(game, action, identity, focus) {
 	const { state } = game;
 	const { clue } = action;
-	return game.level >= LEVEL.INTERMEDIATE_BLUFFS && identity.rank === 3 ||
+	return game.level >= LEVEL.INTERMEDIATE_BLUFFS && identity.rank === 3 && state.variant.suits.length !== 3 ||
 		// Critical non-unique cards can be used as a bluff target by color:
 		(clue.type === CLUE.COLOUR && identity.rank == 4 && game.common.thoughts[focus].newly_clued && state.isCritical(identity));
 }
