@@ -27,9 +27,16 @@ export function clueContext(game, action, observer = game.state.ourPlayerIndex) 
 	const second = state.nextPlayerIndex(next);
 	const chop = common.chop(hand, state);
 	const assumedOnes = clue.type === CLUE.RANK && clue.value === 1 && fresh.includes(result.focus) && state.includesVariant(variantRegexes.pinkish);
-	const trashCandidates = assumedOnes ? ids.filter(id => id.rank === 1) : ids;
-	const knownTrash = trashCandidates.length > 0 && trashCandidates.every(id =>
-		state.isBasicTrash(id) || knownDuplicate(game, target, id, [result.focus]));
+	/**
+	 * @param {Identity[]} candidates
+	 * @param {number} seat
+	 */
+	const knowsTrash = (candidates, seat) => {
+		const possible = assumedOnes ? candidates.filter(id => id.rank === 1) : candidates;
+		return possible.length > 0 && possible.every(id => state.isBasicTrash(id) || knownDuplicate(game, seat, id, [result.focus]));
+	};
+	const knownTrash = knowsTrash(ids, target);
+	const sharedTrash = knownTrash && knowsTrash(literalIds(game, target, result.focus, action, giver), giver);
 	const repeated = fresh.length === 0 && list.every(o => state.deck[o].clues.some(c => c.type === clue.type && c.value === clue.value));
 	const filledIn = list.some(o => state.deck[o].clued && !state.deck[o].clues.some(c => c.type === clue.type && c.value === clue.value));
 	const chopMove = fresh.length === 0 ? [] :
@@ -41,7 +48,7 @@ export function clueContext(game, action, observer = game.state.ourPlayerIndex) 
 	const rank5 = clue.type === CLUE.RANK && clue.value === 5;
 	const lowScore = state.score < 2 * state.variant.suits.length;
 	return { ...result, action, observer, giver, target, hand, list, clue, fresh, focusId, ids, chopOrder: chop,
-		chopMove, positions, next, second, knownTrash, noInformation, rank5, lowScore, repeated, filledIn,
+		chopMove, positions, next, second, knownTrash, sharedTrash, noInformation, rank5, lowScore, repeated, filledIn,
 		brownSave: brownChopReading(game, action, result) === CLUE_INTERP.SAVE,
 		severity: stall_severity(state, common, giver) };
 }

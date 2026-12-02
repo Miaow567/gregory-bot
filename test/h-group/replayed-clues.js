@@ -136,6 +136,26 @@ test('2082801 reads the same Red focus through an unresolved Trash Finesse', asy
 	}
 });
 
+test('2086832 uses the eligible Yellow 1 in the Reverse Finesse', async () => {
+	for (const seat of [0, 1, 2, 3]) {
+		const game = await replay(2086832, seat, 18, 25);
+		const waiting = game.common.waiting_connections.find(wc => wc.turn === 17 && wc.focus === 23 && !wc.symmetric);
+		assert.equal(waiting?.connections[waiting.conn_index].order, 24, `seat ${seat + 1}`);
+		assert.equal(waiting?.connections[waiting.conn_index].reacting, 2, `seat ${seat + 1}`);
+	}
+	const responder = await replay(2086832, 2, 18, 25);
+	assert.deepEqual(await responder.take_action(), { type: ACTION.PLAY, target: 24 });
+});
+
+test('2086832 keeps a Rainbow Trash Finesse from calling an unsupported blind play', async () => {
+	const game = await replay(2086832, 3, 23, 25);
+	assert.equal(requiredClueAction(game), undefined);
+	assert.ok(game.common.waiting_connections.some(wc => !wc.symmetric && wc.focus === 13 && wc.connections[wc.conn_index].order === 28));
+	const move = await game.take_action();
+	assert.deepEqual(move, { type: ACTION.DISCARD, target: 13 });
+	wireAction(game.state, move);
+});
+
 test('level 25 keeps a historical 5 Stall and gives a direct fix after an earlier connection rewinds', async () => {
 	const before = await replay('level25-five-stall', 3, 18, 25);
 	assert.equal(before.lastMove, CLUE_INTERP.STALL_5);

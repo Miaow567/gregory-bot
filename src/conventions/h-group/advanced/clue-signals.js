@@ -211,7 +211,8 @@ function trashClue(game, ctx) {
 			return plan?.kind === 'chop move ignition' ? plan : undefined;
 		}
 		const possiblePush = ctx.focus_interp === FOCUS_INTERP.TRASH_PUSH && focusId && !state.isBasicTrash(focusId);
-		if (!possiblePush && (ctx.chop || chopMove.length === 0 || chopMove.every(order => {
+		// The giver has to be able to tell that the focus is trash as well.
+		if (ctx.sharedTrash && !possiblePush && (ctx.chop || chopMove.length === 0 || chopMove.every(order => {
 			const id = visibleIdentity(game, ctx.observer, order);
 			return id && state.isBasicTrash(id);
 		})))

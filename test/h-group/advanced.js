@@ -362,6 +362,16 @@ describe('levels 17–20', () => {
 });
 
 describe('levels 21–25', () => {
+	it('ignites a new trash clue when the giver and recipient both know the rank is trash', () => {
+		const game = view([
+			['y3', 'g4', 'b3', 'r5'],
+			['r2', 'y2', 'g3', 'b5'],
+			['g2', 'b2', 'p4', 'y4'],
+			['r1', 'y1', 'g1', 'p1']
+		], ALICE, 21, { play_stacks: [1, 1, 1, 1, 1], init: g => { g.state.early_game = false; } });
+		assert.equal(interpretation(game, 'Alice clues 1 to Donald')?.kind, 'trash double ignition');
+	});
+
 	it('replays a known playable to ignite two blind plays outside a stall', async () => {
 		const game = view([
 			['y2', 'g2', 'b3', 'p3'],

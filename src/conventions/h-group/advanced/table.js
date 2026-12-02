@@ -81,11 +81,12 @@ export function publicPlays(game, player) {
  * @param {number} target
  * @param {number} order
  * @param {ClueAction} action
+ * @param {number} [observer] Hide this player's unknown cards as well as the target's.
  */
-export function literalIds(game, target, order, action) {
+export function literalIds(game, target, order, action, observer = target) {
 	const { state, common } = game;
 	const touched = action.list.includes(order);
-	const visible = state.hands.flatMap((hand, seat) => seat === target ? [] : hand.map(o => visibleIdentity(game, target, o)));
+	const visible = state.hands.flatMap((hand, seat) => seat === target ? [] : hand.map(o => visibleIdentity(game, observer, o)));
 	return common.thoughts[order].possible.filter(id =>
 		cardTouched(id, state.variant, action.clue) === touched &&
 		state.baseCount(id) + visible.filter(other => same(other, id)).length < state.cardCount(id)).map(id => id.raw());
