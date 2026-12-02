@@ -330,14 +330,37 @@ export async function take_action(game) {
 		const card = me.thoughts[order];
 		// A finesse note can survive cancellation of its last route. A later
 		// change in certainty alone cannot restore the blind-play instruction.
-		if (!card.clued && card.status === CARD_STATUS.FINESSED && !card.focused && !card.info_lock &&
-			card.old_inferred && !card.possible.every(id => state.isPlayable(id)) &&
+		if (!card.clued && (card.status === CARD_STATUS.FINESSED || card.status === CARD_STATUS.F_MAYBE_BLUFF) &&
+			!card.focused && !card.info_lock?.every(id => state.isPlayable(id)) &&
+			!card.possible.every(id => state.isPlayable(id)) &&
 			!common.dependentConnections(order).some(connection => !connection.symmetric))
 			return false;
-		if (!card.clued || card.blind_playing || card.possible.every(id => state.isPlayable(id) || state.isBasicTrash(id)))
+		if (!card.clued || card.blind_playing)
 			return true;
 
 		const clue = card.clues.at(-1);
+		// After an ambiguous 1's old alternatives have played, a remaining
+		// inferred suit can be a duplicate-reading artefact.
+		if (clue.type === CLUE.RANK && clue.value === 1 && card.clues.length === 1 && card.info_lock?.length > 1 &&
+			card.possible.every(id => id.rank === 1) && state.turn_count - clue.turn >= state.numPlayers &&
+			card.info_lock.filter(id => state.play_stacks[id.suitIndex] >= 1).length > 1)
+			return false;
+
+		if (card.possible.every(id => state.isPlayable(id) || state.isBasicTrash(id)))
+			return true;
+
+		if (!card.focused && !card.info_lock && card.clues.length === 1 && clue.type === CLUE.RANK && clue.value > 1 &&
+			common.waiting_connections.some(wc => {
+				const step = wc.connections[wc.conn_index];
+				return !wc.symmetric && step?.reacting !== state.ourPlayerIndex && step?.type === 'finesse' &&
+					card.inferred.has(state.deck[step.order]);
+			}) &&
+			playable_orders.some(other => {
+				const play = me.thoughts[other];
+				return other !== order && play.focused && play.info_lock?.length === 1 &&
+					play.info_lock.every(id => state.isPlayable(id));
+			}))
+			return false;
 		// A save doesn't promise that incidental touches are immediately playable.
 		if (!card.focused && card.clues.length === 1 && clue.type === CLUE.RANK && clue.value > 1 && clue.value < 5 &&
 			game.moveHistory.some(({ turn, move }) => turn === clue.turn && move === CLUE_INTERP.SAVE) &&

@@ -1,5 +1,6 @@
 import { reset_superpositions, team_elim } from '../../basics/helper.js';
 import { visibleFind } from '../../basics/hanabi-util.js';
+import { CARD_STATUS } from '../../basics/Card.js';
 import { remove_finesse, resolve_card_played, resolve_card_retained, resolve_other_play } from './update-wcs.js';
 
 import logger from '../../tools/logger.js';
@@ -233,6 +234,25 @@ export function update_turn(game, action) {
 	// Note that good_touch_elim() can remove waiting_connections; it is probably better to do this first.
 	common.waiting_connections = common.waiting_connections.filter((_, i) => !to_remove.has(i));
 	logger.debug('remaining wcs', game.common.waiting_connections.map(wc => wc.connections.map(logConnection).join(' -> ')));
+
+	// An abandoned potential bluff must stop reserving its slot and moving chop.
+	for (const order of state.ourHand) {
+		const card = common.thoughts[order];
+		if (card.clued || card.status !== CARD_STATUS.F_MAYBE_BLUFF ||
+			common.dependentConnections(order).some(connection => !connection.symmetric))
+			continue;
+		common.updateThoughts(order, draft => {
+			const restored = card.old_inferred?.intersect(card.possible);
+			draft.inferred = restored?.length ? restored : card.possible;
+			draft.status = card.last_status === CARD_STATUS.CM ? CARD_STATUS.CM : undefined;
+			draft.last_status = undefined;
+			draft.old_inferred = undefined;
+			draft.firstTouch = undefined;
+			draft.finesse_index = -1;
+			draft.hidden = false;
+			draft.uncertain = false;
+		});
+	}
 
 	Object.assign(game.common, reset_superpositions(game));
 

@@ -81,7 +81,9 @@ export function determine_focus(game, hand, player, list, giver, target, clue) {
 
 	// Chop card exists, check for chop focus
 	if (chop !== undefined && list.includes(chop)) {
-		if (orangeColour(state.variant, clue))
+		const lockedBrown = clue.type === CLUE.COLOUR && colourableSuits(state.variant)[clue.value] === 'Brown' &&
+			stall_severity(state, common, giver) >= 3;
+		if (orangeColour(state.variant, clue) || lockedBrown)
 			return { focus: chop, chop: true, positional: false, focus_interp: FOCUS_INTERP.NORMAL };
 
 		// Check for trash push which focuses new chop.

@@ -283,9 +283,7 @@ export function find_positional_discard(game, discarder, expected_discard) {
 		return;
 
 	const trash = state.hands[discarder].filter(o =>
-		game.players[discarder].thoughts[o].possible.every(p =>
-			state.isBasicTrash(p) ||
-			state.hands.flat().some(o2 => o !== o2 && game.players[discarder].thoughts[o2].matches(p, { infer: true }))));
+		game.players[discarder].thoughts[o].possible.every(p => state.isBasicTrash(p)));
 
 	/**
 	 * @param {number} playerIndex

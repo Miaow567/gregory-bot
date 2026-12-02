@@ -445,6 +445,11 @@ function check_positional_discard(game, action, before_trash, private_trash, old
 	const card = common.thoughts[order];
 	const expected_discard = before_trash[0] ?? old_chop;
 
+	// A live card can be discarded for ordinary reasons, including an
+	// unmarked duplicate. It does not by itself identify a positional play.
+	if (!action.failed && !state.isBasicTrash(action))
+		return [];
+
 	// Locked hand, blind played a chop moved card that could be good, discarded expected card
 	const not_intended = expected_discard === undefined || (action.failed ?
 		(card.status === CARD_STATUS.CM && card.old_possible?.some(i => !state.isBasicTrash(i)) && card.old_possible?.some(i => state.isPlayable(i))) :

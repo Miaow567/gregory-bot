@@ -220,6 +220,65 @@ test('Rainbow seed 1302 does not act on an uncertain finesse after its connectio
 	assert.notDeepEqual(await nextRound.take_action(), { type: ACTION.PLAY, target: 7 });
 });
 
+test('Rainbow seed 1201 drops a stale potential bluff even with a remaining inferred identity', async () => {
+	const beforeDiscard = await replay('quality-rainbow-missed-bluff-1201', 1, 37, 25);
+	assert.equal(beforeDiscard.common.chop(beforeDiscard.state.ourHand), 24);
+	assert.deepEqual(await beforeDiscard.take_action(), { type: ACTION.DISCARD, target: 24 });
+
+	const game = await replay('quality-rainbow-missed-bluff-1201', 1, 41, 25);
+	assert.equal(game.common.dependentConnections(24).length, 0);
+	assert.notDeepEqual(await game.take_action(), { type: ACTION.PLAY, target: 24 });
+});
+
+test('Rainbow seed 1204 does not play an old ambiguous 1 after its alternatives have played', async () => {
+	const game = await replay('quality-rainbow-stale-1-1204', 0, 20, 25);
+	assert.ok(game.me.thinksPlayables(game.state, 0).includes(3));
+	assert.notDeepEqual(await game.take_action(), { type: ACTION.PLAY, target: 3 });
+});
+
+test('Rainbow seed 1301 does not read an ordinary live discard as a positional command', async () => {
+	const game = await replay('quality-rainbow-live-discard-1301', 1, 53, 25);
+	assert.ok(game.common.waiting_connections.every(connection => connection.connections[0].type !== 'positional'));
+	assert.deepEqual(await game.take_action(), { type: ACTION.PLAY, target: 34 });
+});
+
+test('Brown seed 1303 avoids an unsafe Trash Push and prefers a confirmed play over a side touch', async () => {
+	const recipient = await replay('quality-brown-play-1303', 3, 31, 25);
+	assert.notDeepEqual(await recipient.take_action(), { type: ACTION.PLAY, target: 31 });
+
+	const player = await replay('quality-brown-play-1303', 2, 42, 25);
+	assert.deepEqual(await player.take_action(), { type: ACTION.PLAY, target: 17 });
+});
+
+test('White seed 1305 retains a demonstrated 5 Color Ejection after a rewind', async () => {
+	const game = await replay('quality-white-ejection-rewind-1305', 1, 25, 25);
+	const ejection = game.advanced.clues.find(record => record.turn === 24);
+	assert.equal(ejection?.plan?.kind, '5 color ejection');
+	assert.equal(ejection?.confirmed, true);
+	assert.equal(game.common.dependentConnections(26).length, 0);
+	assert.notDeepEqual(await game.take_action(), { type: ACTION.PLAY, target: 26 });
+
+	const recipient = await replay('quality-white-ejection-rewind-1305', 2, undefined, 25, [{ type: ACTION.PLAY, target: 26 }]);
+	assert.equal(recipient.me.thoughts[30].inferred.length, 1);
+	assert.equal(recipient.me.thoughts[30].inferred.array[0].rank, 5);
+	assert.notDeepEqual(await recipient.take_action(), { type: ACTION.DISCARD, target: 30 });
+});
+
+test('White seed 1306 does not add a second Ignition response to an ordinary Trash Finesse', async () => {
+	for (const seat of [0, 1]) {
+		const game = await replay('quality-white-trash-finesse-1306', seat, 52, 25);
+		assert.equal(requiredClueAction(game), undefined);
+	}
+	const game = await replay('quality-white-trash-finesse-1306', 3, 51, 25);
+	assert.deepEqual(await game.take_action(), { type: ACTION.PLAY, target: 35 });
+});
+
+test('Rainbow seed 1501 keeps an older Priority response from igniting a chop-moved card', async () => {
+	const game = await replay('quality-rainbow-priority-ignition-1501', 1, 21, 25);
+	assert.equal(requiredClueAction(game), undefined);
+	assert.deepEqual(await game.take_action(), { type: ACTION.PLAY, target: 22 });
+});
+
 test('level 25 keeps a historical 5 Stall and gives a direct fix after an earlier connection rewinds', async () => {
 	const before = await replay('level25-five-stall', 3, 18, 25);
 	assert.equal(before.lastMove, CLUE_INTERP.STALL_5);

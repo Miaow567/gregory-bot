@@ -215,8 +215,18 @@ function trashClue(game, ctx) {
 		if (ctx.sharedTrash && !possiblePush && (ctx.chop || chopMove.length === 0 || chopMove.every(order => {
 			const id = visibleIdentity(game, ctx.observer, order);
 			return id && state.isBasicTrash(id);
-		})))
-			return ignition(game, ctx, 'trash double ignition');
+		}))) {
+			const plan = ignition(game, ctx, 'trash double ignition');
+			if (!plan)
+				return;
+			const [first] = plan.steps;
+			const firstId = visibleIdentity(game, ctx.observer, first.order);
+			// The first player may have an ordinary finesse reading if only
+			// their own hidden card makes the focus look like known trash.
+			if (firstId && literalIds(game, target, focus, ctx.action, first.seat).some(id => same(id, firstId)))
+				return;
+			return plan;
+		}
 		return;
 	}
 

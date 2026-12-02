@@ -24,6 +24,7 @@ import { determine_playable_card } from './h-group/action-helper.js';
 /**
  * @typedef {{
  * clues: import('./h-group/advanced/signals.js').Record[],
+ * confirmedEjections: {turn: number, action: ClueAction, focus: number, plan: import('./h-group/advanced/clue-signals.js').Plan}[],
  * elimination: import('./h-group/advanced/elimination.js').Note[],
  * followups: {order: number, ids?: import('../types.js').Identity[], kind: string, seat: number, turn: number}[],
  * priority: import('./h-group/advanced/priority.js').Priority[],
@@ -124,7 +125,7 @@ export default class HGroup extends Game {
 	}
 
 	/** @type {AdvancedState} */
-	advanced = { clues: [], followups: [], elimination: [], priority: [], discards: [], fixes: [], screamed: [] };
+	advanced = { clues: [], confirmedEjections: [], followups: [], elimination: [], priority: [], discards: [], fixes: [], screamed: [] };
 
 	/** @type {number[]} */
 	fiveStallTurns = [];
@@ -231,6 +232,8 @@ export default class HGroup extends Game {
 	createBlank(forRewind = false) {
 		const blank = super.createBlank();
 		blank.level = this.level;
+		if (forRewind)
+			blank.advanced.confirmedEjections = this.advanced.confirmedEjections;
 		if (forRewind && this.level >= LEVEL.FIVE_TECH) {
 			blank.fiveStallTurns = [...new Set([...this.fiveStallTurns,
 				...this.moveHistory.filter(move => move.move === CLUE_INTERP.STALL_5).map(move => move.turn)])];

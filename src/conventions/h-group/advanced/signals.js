@@ -163,6 +163,13 @@ export function rememberClue(game, ctx, plan) {
 		.map(order => visibleIdentity(game, ctx.observer, order))
 		.filter(Boolean));
 	const priorClued = state.hands.flat().filter(order => state.deck[order].clued || common.thoughts[order].blind_playing);
+	// A Priority response belongs to the earlier play, even when it comes
+	// from a slot that otherwise still looks available for an Ignition.
+	for (const priority of game.advanced.priority) {
+		if (!priority.kind.includes('load clue') && state.turn_count <= priority.turn + state.numPlayers &&
+			state.hands[priority.seat].includes(priority.order) && state.isPlayable(priority.id))
+			priorClued.push(priority.order);
+	}
 	// Keep order numbers and identities from the moment of the clue. Draws
 	// can change slot numbers before the clue has finished resolving.
 	const clue = { type: ctx.clue.type, value: ctx.clue.value };
@@ -231,6 +238,14 @@ export function interpretAdvancedClue(game, action) {
 	if (game.level < LEVEL.DOUBLE_BLUFFS)
 		return;
 	const ctx = clueContext(game, action);
+	const confirmed = game.advanced.confirmedEjections.find(entry => entry.turn === game.state.turn_count &&
+		entry.action.giver === action.giver && entry.action.target === action.target &&
+		entry.action.clue.type === action.clue.type && entry.action.clue.value === action.clue.value);
+	if (confirmed) {
+		if (!action.noRecurse)
+			rememberClue(game, { ...ctx, focus: confirmed.focus }, confirmed.plan);
+		return literalClue(game, action, confirmed.plan, confirmed.focus);
+	}
 	completeFivePullPromise(game, ctx);
 	const override = (game.level >= LEVEL.PRIORITY ? loadClue(game, action) : undefined) ?? outOfOrderFix(game, action);
 	if (override) {
@@ -518,6 +533,13 @@ function outOfOrderCorollary(game, record, played) {
  * @param {PlayAction | DiscardAction} action
  */
 function finishSignal(game, record, kind, effects, action) {
+	// Keep the interpretation demonstrated by an actual response when a
+	// rewind changes the finesse positions used to reconstruct this clue.
+	if (kind === '5 color ejection' && action.type === 'play' && !game.advanced.confirmedEjections.some(entry => entry.turn === record.turn)) {
+		const plan = { kind, steps: [{ seat: action.playerIndex, order: action.order, immediate: true }], effects };
+		game.advanced = { ...game.advanced, confirmedEjections: [...game.advanced.confirmedEjections,
+			{ turn: record.turn, action: record.ctx.action, focus: record.ctx.focus, plan }] };
+	}
 	cancelBaselineConnections(game, record);
 	applyEffects(game, kind, effects);
 	rememberFollowups(game, kind, effects);

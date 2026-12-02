@@ -340,14 +340,6 @@ export function chooseSpecialDiscard(game, normal) {
 		common.thinksLocked(state, us))
 		return;
 
-	const knownTrash = safeOrders(game, us).find(order => common.thoughts[order].possible.every(id => state.isBasicTrash(id)));
-	if (normal.type === ACTION.DISCARD && state.clue_tokens > 1 && state.strikes === 0 && knownTrash !== undefined &&
-		!canClueIgnite(game, us) && ignitionSteps(game, us, 2).length === 2) {
-		// Spend an early strike only when two actual cards move and the team
-		// already has enough clues. At zero clues, the discard itself has value.
-		return { type: ACTION.PLAY, target: knownTrash };
-	}
-
 	if (game.level < LEVEL.CHARMS || normal.type !== ACTION.DISCARD || state.clue_tokens < 2)
 		return;
 	for (const order of state.ourHand) {
