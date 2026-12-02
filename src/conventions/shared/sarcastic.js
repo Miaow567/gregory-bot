@@ -1,5 +1,6 @@
 import { CARD_STATUS } from '../../basics/Card.js';
 import { visibleFind } from '../../basics/hanabi-util.js';
+import { CLUE } from '../../constants.js';
 
 import logger from '../../tools/logger.js';
 import { logCard } from '../../tools/log.js';
@@ -114,7 +115,23 @@ export function interpret_sarcastic(game, discardAction) {
 		if (playerIndex === state.ourPlayerIndex)
 			return { newGame, sarcastics: [] };
 
-		const sarcastics = find_sarcastics(state, state.ourPlayerIndex, me, identity);
+		let sarcastics = find_sarcastics(state, state.ourPlayerIndex, me, identity);
+		if (game.convention_name === 'HGroup' && sarcastics.length === 1) {
+			const side = me.thoughts[sarcastics[0]];
+			const first = side.clues[0];
+			// A transfer matching a fresh rank clue could also belong to its
+			// focus. The discard alone doesn't tell us which reading was wrong.
+			if (!side.focused && side.clues.length === 1 && first.type === CLUE.RANK &&
+				state.turn_count - first.turn < state.numPlayers) {
+				const focus = state.ourHand.find(order => {
+					const card = me.thoughts[order];
+					return card.focused && card.chop_when_first_clued && card.clues.length === 1 && card.clues[0].turn === first.turn &&
+						card.possible.has(identity);
+				});
+				if (focus !== undefined)
+					sarcastics = [...sarcastics, focus];
+			}
+		}
 
 		if (sarcastics.length === 1) {
 			newCommon = newCommon.withThoughts(sarcastics[0], (common_sarcastic) => {

@@ -1,5 +1,5 @@
 import { ACTION, CLUE } from '../../constants.js';
-import { ACTION_PRIORITY, LEVEL } from './h-constants.js';
+import { ACTION_PRIORITY, CLUE_INTERP, LEVEL } from './h-constants.js';
 import { CARD_STATUS } from '../../basics/Card.js';
 import { select_play_clue, determine_playable_card, order_1s, find_clue_value, find_positional_discard } from './action-helper.js';
 import { variantRegexes } from '../../variants.js';
@@ -325,6 +325,49 @@ export async function take_action(game) {
 	let trash_orders = me.thinksTrash(state, state.ourPlayerIndex).filter(o => common.thoughts[o].saved);
 
 	const preceding = game.last_actions[state.lastPlayerIndex(state.ourPlayerIndex)];
+	const rainbow = state.variant.suits.indexOf('Rainbow');
+	playable_orders = playable_orders.filter(order => {
+		const card = me.thoughts[order];
+		// A provisional finesse note can survive cancellation of its last route.
+		if (!card.clued && card.blind_playing && card.uncertain && card.old_inferred &&
+			!common.dependentConnections(order).some(connection => !connection.symmetric))
+			return false;
+		if (!card.clued || card.blind_playing || card.possible.every(id => state.isPlayable(id) || state.isBasicTrash(id)))
+			return true;
+
+		const clue = card.clues.at(-1);
+		// A save doesn't promise that incidental touches are immediately playable.
+		if (!card.focused && card.clues.length === 1 && clue.type === CLUE.RANK && clue.value > 1 && clue.value < 5 &&
+			game.moveHistory.some(({ turn, move }) => turn === clue.turn && move === CLUE_INTERP.SAVE) &&
+			state.ourHand.some(other => other !== order && common.thoughts[other].focused &&
+				state.deck[other].clues.some(c => c.turn === clue.turn)))
+			return false;
+
+		if (rainbow !== -1 && card.focused && card.chop_when_first_clued && card.clues.length === 1 &&
+			clue.type === CLUE.COLOUR && card.inferred.some(id => id.suitIndex === rainbow && state.isPlayable(id)) &&
+			card.possible.some(id => id.suitIndex === rainbow && !state.isBasicTrash(id) && !state.isPlayable(id))) {
+			// The newer colour clue already gets the natural-suit play. Once that
+			// card plays, eliminating it does not establish the remaining Rainbow rank.
+			const newerFocus = (other) => {
+				const card = state.deck[other];
+				const touch = card.clues[0];
+				return common.thoughts[other].focused && card.suitIndex !== rainbow &&
+					touch?.type === clue.type && touch.value === clue.value &&
+					touch.turn > clue.turn && touch.turn <= clue.turn + state.numPlayers;
+			};
+			const competing = preceding?.type === 'play' &&
+				state.hands.some((hand, seat) => seat !== state.ourPlayerIndex && hand.some(other =>
+					newerFocus(other) && card.inferred.has(state.deck[other]) &&
+					state.deck[other].suitIndex === preceding.suitIndex && state.deck[other].rank === preceding.rank + 1));
+			const played = state.actionList.slice(clue.turn).some(actions => actions.some(action =>
+				action.type === 'play' && action.playerIndex !== state.ourPlayerIndex && newerFocus(action.order) &&
+				card.possible.has(action)));
+			if (competing || played)
+				return false;
+		}
+		return true;
+	});
+
 	if (preceding?.type === 'play') {
 		const played = state.deck[preceding.order];
 		// An ancillary rank clue is weaker when someone just played a

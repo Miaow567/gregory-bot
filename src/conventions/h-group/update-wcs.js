@@ -222,6 +222,15 @@ export function resolve_card_retained(game, waiting_connection) {
 					logger.warn(`${state.playerNames[reacting]} jumped ahead in layered finesse, continuing to wait`);
 					return { remove: false };
 				}
+
+				// Give an already advancing connection one more round when its visible
+				// connector is still in hand and the player used a separate clued play.
+				if (!ambiguousPassback && conn_index > 0 && !bluff && !possibly_bluff && play.clued && !play.blind_playing &&
+					reacting !== state.ourPlayerIndex && identities.some(id => card.matches(id)) &&
+					connections.slice(0, conn_index).some(conn => conn.reacting === reacting)) {
+					logger.info(`${state.playerNames[reacting]} used a clued play before the rest of the finesse`);
+					return { remove: false, ambiguousPassback: true };
+				}
 			}
 			else { //if (type === 'prompt') {
 				logger.warn(`${state.playerNames[reacting]} played into something else, continuing to wait`);

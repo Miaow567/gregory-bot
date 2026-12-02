@@ -67,6 +67,8 @@ export function applyEffects(game, kind, effects) {
 		if (ids?.length && narrowed.length === 0)
 			continue;
 		common.updateThoughts(order, draft => {
+			if (status === CARD_STATUS.FINESSED && !card.blind_playing)
+				draft.old_inferred ??= card.inferred;
 			if (unlock)
 				draft.info_lock = undefined;
 			if (narrowed?.length) {
@@ -278,14 +280,36 @@ function wasAway(record, id) {
  * @param {Record} record
  */
 function cancelBaselineConnections(game, record) {
-	const retained = [];
-	for (const wc of game.common.waiting_connections) {
-		if (wc.action_index === record.turn && wc.focus === record.ctx.focus)
-			remove_finesse(game, wc);
-		else
-			retained.push(wc);
+	const { common, state } = game;
+	const cancelled = common.waiting_connections.filter(wc => wc.action_index === record.turn && wc.focus === record.ctx.focus);
+	const retained = common.waiting_connections.filter(wc => !cancelled.includes(wc));
+	const connectors = new Map(cancelled.filter(wc => !wc.symmetric).flatMap(wc =>
+		wc.connections.filter(({ type, order, reacting }) => type === 'finesse' &&
+			common.thoughts[order].finesse_index === record.turn && state.hands[reacting].includes(order))
+			.map(({ order }) => /** @type {const} */ ([order, common.thoughts[order]]))));
+	for (const wc of cancelled)
+		remove_finesse(game, wc);
+	common.waiting_connections = retained;
+
+	// A Double Bluff can replace several competing finesse readings at once.
+	// Even if a connector still has inferences, its blind-play note needs a live route.
+	for (const [order, oldCard] of connectors) {
+		const card = common.thoughts[order];
+		if (!card.blind_playing || retained.some(wc => !wc.symmetric &&
+			wc.connections.slice(wc.conn_index).some(conn => conn.type === 'finesse' && conn.order === order)))
+			continue;
+		common.updateThoughts(order, draft => {
+			const restored = oldCard.old_inferred?.intersect(card.possible);
+			draft.inferred = restored?.length ? restored : card.possible;
+			draft.status = card.clued ? CARD_STATUS.CLUED : (oldCard.last_status === CARD_STATUS.CM ? CARD_STATUS.CM : undefined);
+			draft.last_status = undefined;
+			draft.old_inferred = undefined;
+			draft.finesse_index = -1;
+			draft.uncertain = false;
+			draft.hidden = false;
+			draft.certain_finessed = false;
+		});
 	}
-	game.common.waiting_connections = retained;
 }
 
 /**

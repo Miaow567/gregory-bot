@@ -24,14 +24,15 @@ logger.setLevel(logger.LEVELS.ERROR);
  * @param {number} seat
  * @param {number} [turns]
  * @param {number} [level]
+ * @param {import('../../src/tools/replay-history.js').ReplayAction[]} [continuation]
  */
-async function replay(id, seat, turns, level = 16) {
+async function replay(id, seat, turns, level = 16, continuation = []) {
 	const data = JSON.parse(readFileSync(new URL(`../fixtures/replays/${id}.json`, import.meta.url), 'utf8'));
 	const { playerNames = data.players, deck, actions, options } = data;
 	const variant = await getVariant(options.variantId ?? options.variant);
 	globalModify({ playerNames, variant, cache: new Map() });
 	const initial = new HGroup(new State(playerNames, seat, variant, options), true, undefined, level);
-	return replayHistory(initial, deck, actions, turns ?? actions.length);
+	return replayHistory(initial, deck, [...actions, ...continuation], turns ?? actions.length + continuation.length);
 }
 
 test('2080923 reads the two-1 clue as a Trash Chop Move', async () => {
@@ -154,6 +155,62 @@ test('2086832 keeps a Rainbow Trash Finesse from calling an unsupported blind pl
 	const move = await game.take_action();
 	assert.deepEqual(move, { type: ACTION.DISCARD, target: 13 });
 	wireAction(game.state, move);
+});
+
+test('2086830 does not pass a queued Blue 3 finesse to a different seat after a clued play', async () => {
+	const game = await replay(2086830, 3, 15, 25);
+	const connection = game.common.waiting_connections.find(wc => wc.focus === 7 && !wc.symmetric);
+	assert.equal(connection?.connections[connection.conn_index].order, 10);
+	assert.deepEqual(await game.take_action(), { type: ACTION.PLAY, target: 12 });
+});
+
+test('2085925 clears cancelled Double Bluff connectors before finding the next save focus', async () => {
+	for (const seat of [0, 1, 2, 3]) {
+		const game = await replay(2085925, seat, 8, 25);
+		const { state, common } = game;
+		const rankTwo = { type: CLUE.RANK, value: 2 };
+		assert.equal(determine_focus(game, state.hands[3], common, [12, 14], 0, 3, rankTwo).focus, 12);
+	}
+
+	const game = await replay(2085925, 3, 11, 25);
+	assert.notDeepEqual(await game.take_action(), { type: ACTION.PLAY, target: 14 });
+});
+
+test('2085920 waits for the newer yellow focus before playing the ambiguous Rainbow card', async () => {
+	const game = await replay(2085920, 3, 15, 25);
+	assert.ok(game.me.thinksPlayables(game.state, 3).includes(12), 'the previous clue still looks playable in isolation');
+	const move = await game.take_action();
+	assert.notDeepEqual(move, { type: ACTION.PLAY, target: 12 });
+	wireAction(game.state, move);
+
+	const continuation = [move, { type: ACTION.DISCARD, target: 2 }, { type: ACTION.PLAY, target: 7 }, { type: ACTION.DISCARD, target: 9 }];
+	const nextRound = await replay(2085920, 3, undefined, 25, continuation);
+	assert.notDeepEqual(await nextRound.take_action(), { type: ACTION.PLAY, target: 12 });
+});
+
+test('2085922 plays the rank save focus before a still ambiguous side touch', async () => {
+	const game = await replay(2085922, 1, 29, 25);
+	assert.deepEqual(await game.take_action(), { type: ACTION.PLAY, target: 4 });
+});
+
+test('Rainbow seed 1202 does not treat a possible bluff response as a Trust Finesse', async () => {
+	const game = await replay('quality-rainbow-trust-1202', 0, 16, 25);
+	assert.equal(requiredPriorityAction(game), undefined);
+	assert.notDeepEqual(await game.take_action(), { type: ACTION.PLAY, target: 21 });
+});
+
+test('Rainbow seed 1201 keeps a sarcastic discard ambiguous across both fresh rank touches', async () => {
+	const game = await replay('quality-rainbow-sarcastic-1201', 3, 23, 25);
+	assert.ok(game.common.links.some(link => link.promised && link.orders.includes(13) && link.orders.includes(14)));
+	const move = await game.take_action();
+	assert.notDeepEqual(move, { type: ACTION.PLAY, target: 14 });
+});
+
+test('Rainbow seed 1302 does not act on an uncertain finesse after its connection is gone', async () => {
+	const game = await replay('quality-rainbow-orphaned-1302', 1, 13, 25);
+	assert.equal(game.me.thoughts[7].uncertain, true);
+	assert.equal(game.common.dependentConnections(7).length, 0);
+	assert.notDeepEqual(await game.take_action(), { type: ACTION.PLAY, target: 7 });
 });
 
 test('level 25 keeps a historical 5 Stall and gives a direct fix after an earlier connection rewinds', async () => {

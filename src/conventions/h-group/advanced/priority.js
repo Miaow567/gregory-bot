@@ -47,7 +47,7 @@ function blindPriority(game, player, order) {
 	if (card.status === CARD_STATUS.GD || card.status === CARD_STATUS.CM ||
 		game.advanced.elimination.some(n => n.seat === player && n.orders.length === 1 && n.orders[0] === order))
 		return false;
-	return card.blind_playing;
+	return card.blind_playing || card.status === CARD_STATUS.MAYBE_BLUFFED || card.status === CARD_STATUS.F_MAYBE_BLUFF;
 }
 
 /**
