@@ -211,6 +211,13 @@ test('Rainbow seed 1302 does not act on an uncertain finesse after its connectio
 	assert.equal(game.me.thoughts[7].uncertain, true);
 	assert.equal(game.common.dependentConnections(7).length, 0);
 	assert.notDeepEqual(await game.take_action(), { type: ACTION.PLAY, target: 7 });
+
+	const continuation = [{ type: ACTION.DISCARD, target: 16 }, { type: ACTION.PLAY, target: 11 },
+		{ type: ACTION.PLAY, target: 12 }, { type: ACTION.PLAY, target: 3 }];
+	const nextRound = await replay('quality-rainbow-orphaned-1302', 1, undefined, 25, continuation);
+	assert.equal(nextRound.me.thoughts[7].uncertain, false);
+	assert.equal(nextRound.common.dependentConnections(7).length, 0);
+	assert.notDeepEqual(await nextRound.take_action(), { type: ACTION.PLAY, target: 7 });
 });
 
 test('level 25 keeps a historical 5 Stall and gives a direct fix after an earlier connection rewinds', async () => {

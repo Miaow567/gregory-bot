@@ -328,8 +328,10 @@ export async function take_action(game) {
 	const rainbow = state.variant.suits.indexOf('Rainbow');
 	playable_orders = playable_orders.filter(order => {
 		const card = me.thoughts[order];
-		// A provisional finesse note can survive cancellation of its last route.
-		if (!card.clued && card.blind_playing && card.uncertain && card.old_inferred &&
+		// A finesse note can survive cancellation of its last route. A later
+		// change in certainty alone cannot restore the blind-play instruction.
+		if (!card.clued && card.status === CARD_STATUS.FINESSED && !card.focused && !card.info_lock &&
+			card.old_inferred && !card.possible.every(id => state.isPlayable(id)) &&
 			!common.dependentConnections(order).some(connection => !connection.symmetric))
 			return false;
 		if (!card.clued || card.blind_playing || card.possible.every(id => state.isPlayable(id) || state.isBasicTrash(id)))
