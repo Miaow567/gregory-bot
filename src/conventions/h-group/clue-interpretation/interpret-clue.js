@@ -1002,14 +1002,14 @@ export function interpret_clue(game, action) {
 		// Someone else is the clue target, and might think it's playable.
 		// Consider possible trash bluffs or finesses on us.
 		} else if (game.level >= LEVEL.TRASH_MOVES && giver !== state.ourPlayerIndex && state.isBasicTrash(focused_card) && common.thoughts[focus].possible.some(id => !state.isBasicTrash(id))) {
-			if (!is_trash_clue(game, giver, clue, target, focus, oldCommon)) {
+			const possible_bluff = state.nextPlayerIndex(giver) === state.ourPlayerIndex &&
+				!common.thoughts[focus].possible.some(id => !state.isBasicTrash(id) && !state.isPlayable(id));
+			// A playable identity possibly in our hand cannot rule out a Trash Bluff on us.
+			const ignoreOwnHand = possible_bluff && state.deck[focus].newly_clued;
+			if (!is_trash_clue(game, giver, clue, target, focus, oldCommon, { ignoreOwnHand })) {
 				const own_finesse = common.find_finesse(state, state.ourPlayerIndex, [], []);
 				if (own_finesse !== undefined) {
 					const trash_ids = common.thoughts[focus].possible.filter(id => state.isBasicTrash(id));
-					// In order to demonstrate a trash bluff, there needs to be no playable identities
-					// if the card is not immediately playable.
-					const possible_bluff = state.nextPlayerIndex(giver) === state.ourPlayerIndex &&
-						!common.thoughts[focus].possible.some(id => !state.isBasicTrash(id) && !state.isPlayable(id));
 					if (possible_bluff) {
 						// We only need to consider any immediately playable card.
 						const bluffable_ids = common.thoughts[own_finesse].possible.filter(id => state.isPlayable(id));

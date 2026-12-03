@@ -426,6 +426,12 @@ export function good_touch_elim(state, only_self = false) {
 			if (card.trash || card.identity({ symmetric: true }) !== undefined)
 				continue;
 
+			// An exact clue read still identifies the card after it becomes trash.
+			const lock = card.info_lock;
+			if (card.clued && !card.uncertain && lock?.length === 1 && card.inferred.equals(lock) &&
+				card.possible.has(lock.array[0]) && state.isBasicTrash(lock.array[0]))
+				continue;
+
 			if (card.inferred.length > 0 && card.possible.some(inf => !state.isBasicTrash(inf)) && !card.certain_finessed) {
 				// Touched cards always elim
 				if (card.touched)

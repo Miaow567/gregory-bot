@@ -157,6 +157,29 @@ test('2086832 keeps a Rainbow Trash Finesse from calling an unsupported blind pl
 	wireAction(game.state, move);
 });
 
+test('2087213 keeps the clued Yellow 2 as known trash when the discharge plays its duplicate', async () => {
+	const before = await replay(2087213, 2, 13, 25);
+	assert.ok(before.me.thinksPlayables(before.state, 2).includes(9));
+
+	const after = await replay(2087213, 2, 14, 25);
+	assert.ok(!after.me.thinksPlayables(after.state, 2).includes(9));
+	assert.ok(after.common.thinksTrash(after.state, 2).includes(9));
+	assert.ok(after.me.thinksTrash(after.state, 2).includes(9));
+
+	const discardTurn = await replay(2087213, 2, 22, 25);
+	assert.deepEqual(await discardTurn.take_action(), { type: ACTION.DISCARD, target: 9 });
+});
+
+test('2087213 responds to the Blue 4 Trash Bluff and leaves the focus as trash', async () => {
+	const responder = await replay(2087213, 2, 54, 25);
+	const move = await responder.take_action();
+	assert.deepEqual(move, { type: ACTION.PLAY, target: 48 });
+
+	const recipient = await replay(2087213, 0, 55, 25, [move]);
+	assert.ok(recipient.me.thinksTrash(recipient.state, 0).includes(38));
+	assert.ok(!recipient.me.thinksPlayables(recipient.state, 0).includes(38));
+});
+
 test('2086830 does not pass a queued Blue 3 finesse to a different seat after a clued play', async () => {
 	const game = await replay(2086830, 3, 15, 25);
 	const connection = game.common.waiting_connections.find(wc => wc.focus === 7 && !wc.symmetric);

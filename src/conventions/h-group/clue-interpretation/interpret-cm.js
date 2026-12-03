@@ -26,9 +26,10 @@ import { LEVEL } from '../h-constants.js';
  * @param {number} target
  * @param {number} focus_order
  * @param {Player} oldCommon
+ * @param {{ ignoreOwnHand?: boolean }} [options]
  * @returns Whether the clued card is considered trash.
  */
-export function is_trash_clue(game, giver, clue, target, focus_order, oldCommon) {
+export function is_trash_clue(game, giver, clue, target, focus_order, oldCommon, options = {}) {
 	const { state, common } = game;
 	const focus_thoughts = common.thoughts[focus_order];
 	const possible =
@@ -42,7 +43,8 @@ export function is_trash_clue(game, giver, clue, target, focus_order, oldCommon)
 		return false;
 	// There's exactly one playable card. Check if the target might be able to see it.
 	const id = playable_ids[0];
-	const could_be_in_our_hand = giver !== state.ourPlayerIndex && target !== state.ourPlayerIndex && state.ourHand.some(o => game.me.thoughts[o].possible.has(id));
+	const could_be_in_our_hand = !options.ignoreOwnHand && giver !== state.ourPlayerIndex && target !== state.ourPlayerIndex &&
+		state.ourHand.some(o => game.me.thoughts[o].possible.has(id));
 	return !game.players[target].thoughts[focus_order].possible.has(id) || could_be_in_our_hand;
 }
 
