@@ -37,10 +37,17 @@ for (const variant of ['Rainbow', 'Black', 'Pink', 'Brown', 'Omni', 'Orange', 'W
 async function playOpening(t, level, variantName = 'No Variant') {
 	const bootstrap = variantName === 'No Variant';
 	const variant = await getVariant(variantName);
+	if (variantName === 'White (3 Suits)')
+		Object.assign(variant, { recipe: 'r-y-wh', suits: ['Red', 'Yellow', 'White'], shortForms: ['r', 'y', 'w'] });
+	else if (variantName === 'White (4 Suits)')
+		Object.assign(variant, { recipe: 'r-y-g-wh', suits: ['Red', 'Yellow', 'Green', 'White'], shortForms: ['r', 'y', 'g', 'w'] });
+	const { id, recipe, suits } = variant;
+	const wireVariant = { id, recipe, suits, name: variantName.replace(/ \(5 Suits\)$/, '') };
 	const special = variant.shortForms.at(-1);
 	const first = [`${special}2`, 'r1', 'b3', 'y2', 'g4', 'y4', 'b1', 'r2', 'g1', `${special}1`, `${special}5`, 'g2', 'y1', 'r3', 'b2'];
+	const substitute = { y: 'r', g: 'r', b: 'y' };
 	const deck = first.map(([suit, rank]) => ({
-		suitIndex: variant.shortForms.indexOf(variant.shortForms.includes(suit) ? suit : suit === 'y' ? 'r' : 'b'),
+		suitIndex: variant.shortForms.indexOf(variant.shortForms.includes(suit) ? suit : substitute[suit]),
 		rank: Number(rank)
 	}));
 	for (let suitIndex = 0; suitIndex < variant.suits.length; suitIndex++) {
@@ -132,7 +139,7 @@ async function playOpening(t, level, variantName = 'No Variant') {
 					switch (request) {
 						case 'gameInitLoad':
 							ack(seat, id, { playerNames: names, mode: { type: 'playing', ourPlayerIndex: seat },
-								variant: { variant: { name: variant.name, id: variant.id, suits: variant.suits } }, options: {}, characters: [] });
+								variant: { variant: wireVariant }, options: {}, characters: [] });
 							break;
 						case 'gameStateLoad': {
 							const events = hands.flatMap((hand, playerIndex) =>

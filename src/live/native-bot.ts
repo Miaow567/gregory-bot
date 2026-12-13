@@ -2,7 +2,7 @@ import { boundedNote } from '../conventions/h-group/review-notes.js';
 import { State } from '../basics/State.js';
 import type { Game } from '../basics/Game.js';
 import { BOT_VERSION, MAX_H_LEVEL } from '../constants.js';
-import { getVariant, isSupportedLiveVariant } from '../variants.js';
+import { getLiveVariant } from '../variants.js';
 import { engineAction, wireAction } from './protocol.ts';
 import type { GameEvent } from './protocol.ts';
 import { CONVENTIONS, infoNote, parseSettingsCommand, parseSettingsFromNote, settingsString } from '../tools/settings.ts';
@@ -19,7 +19,7 @@ type User = { userId: number, username: string };
 type Welcome = User & { users: User[], tables: Table[], playingAtTables: number[] };
 type Chat = { tableId?: number, text: string, kind: { type: string, recipient?: string, author: { type: string, username?: string } } };
 type Init = { playerNames: string[], mode: { type: string, ourPlayerIndex?: number },
-	options: TableOptions, variant: { variant: { name: string, id?: number, suits?: string[], stackSize?: number } }, characters?: unknown[] };
+	options: TableOptions, variant: { variant: Parameters<typeof getLiveVariant>[0] }, characters?: unknown[] };
 type Snapshot = { tableId: number, phase: { type: string, pause?: { pausingPlayerIndex?: number } },
 	events: GameEvent[], notes: { username: string, notes: string[] }[] };
 type Pending = { resolve: (data: unknown) => void, reject: (error: Error) => void, timer: ReturnType<typeof setTimeout> };
@@ -194,13 +194,9 @@ export class NativeBot {
 		const init = this.initialized;
 		if (!init || snapshot.tableId !== this.tableId || snapshot.phase.type !== 'playing')
 			return;
-		const { name, id, suits, stackSize = 5 } = init.variant.variant;
-		if (!isSupportedLiveVariant(name) || stackSize !== 5 || init.options.detrimentalCharacters || init.characters?.length)
-			throw new Error(`Unsupported table rules for ${name}. Choose No Variant, White, Rainbow, Black, Pink, Brown, Omni or Orange without detrimental characters.`);
-		const variant = await getVariant(name);
-		if ((id !== undefined && id !== variant.id) ||
-			(suits && (suits.length !== variant.suits.length || suits.some((suit, index) => suit !== variant.suits[index]))))
-			throw new Error(`The server's suit catalog differs from the installed rules for ${name}.`);
+		if (init.options.detrimentalCharacters || init.characters?.length)
+			throw new Error('Turn off Detrimental Characters to play with Gregory.');
+		const variant = await getLiveVariant(init.variant.variant);
 		const notes = snapshot.notes.find(author => author.username === this.username)?.notes;
 		const restored = parseSettingsFromNote(notes?.[0]);
 		this.gameSettings = restored ?? this.settings;
@@ -223,7 +219,7 @@ export class NativeBot {
 		if (!prior?.startsWith(info) && this.game.state.deck[0]) {
 			this.request('note', { tableId: snapshot.tableId, order: 0, text }).catch(error => console.error(error.message));
 		}
-		console.log(`Playing ${name} at table ${snapshot.tableId} with ${settingsString(this.gameSettings)}.`);
+		console.log(`Playing ${variant.name} at table ${snapshot.tableId} with ${settingsString(this.gameSettings)}.`);
 		this.maybePlay();
 	}
 

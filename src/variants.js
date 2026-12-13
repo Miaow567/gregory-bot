@@ -10,6 +10,7 @@ import { combineRegex } from './tools/util.js';
  * @typedef JSONVariant
  * @property {number} id
  * @property {string} name
+ * @property {string} [recipe]
  * @property {string[]} suits
  * @property {number} [specialRank]
  * @property {boolean} [specialRankAllClueColors]
@@ -47,6 +48,11 @@ const liveVariants = new Set([
 	...['Rainbow', 'Black', 'Pink', 'Brown', 'Omni', 'Orange']
 		.flatMap(name => [5, 6].map(count => `${name} (${count} Suits)`))
 ]);
+// Hanab Live now uses different standard suits for these two White IDs.
+const liveWhiteLayouts = new Map([
+	[26, { recipe: 'r-y-g-wh', suits: ['Red', 'Yellow', 'Green', 'White'] }],
+	[27, { recipe: 'r-y-wh', suits: ['Red', 'Yellow', 'White'] }]
+]);
 
 /** @param {string} name */
 export function isSupportedLiveVariant(name) {
@@ -77,6 +83,25 @@ export async function getVariant(name) {
 	if (!variant)
 		throw new Error(`Unknown Hanab Live variant: ${name}`);
 	return { ...variant, shortForms: getShortForms(variant) };
+}
+
+/**
+ * Resolve live rules by catalog ID, since the server can rename a variant.
+ * @param {{ name: string, id?: number, recipe?: string, suits?: string[], stackSize?: number }} advertised
+ * @returns {Promise<Variant>}
+ */
+export async function getLiveVariant({ name, id, recipe, suits, stackSize = 5 }) {
+	const local = await getVariant(id ?? name);
+	if (!isSupportedLiveVariant(local.name) || stackSize !== 5)
+		throw new Error(`Unsupported variant rules for ${name}.`);
+
+	const layout = liveWhiteLayouts.get(local.id);
+	const rules = layout && layout.recipe === recipe ? { ...local, ...layout } : local;
+	if ((recipe !== undefined && recipe !== rules.recipe) ||
+		(suits && (suits.length !== rules.suits.length || suits.some((suit, index) => suit !== rules.suits[index]))))
+		throw new Error(`The server's variant catalog differs from the installed rules for ${name}.`);
+
+	return rules === local ? local : { ...rules, shortForms: getShortForms(rules) };
 }
 
 /**

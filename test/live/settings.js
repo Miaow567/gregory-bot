@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { parseHGroupLevel, parseSettingsCommand, parseSettingsFromNote } from '../../src/tools/settings.ts';
 import { engineAction } from '../../src/live/protocol.ts';
 import { CLUE } from '../../src/constants.js';
+import { getLiveVariant } from '../../src/variants.js';
 
 test('level commands and reconnect notes accept every integer 1–25', () => {
 	for (let level = 1; level <= 25; level++) {
@@ -27,4 +28,13 @@ test('modern game events preserve clue touches, card orders, hidden draws and mi
 		{ type: 'draw', playerIndex: 0, order: 14, suitIndex: -1, rank: -1 });
 	assert.deepEqual(engineAction({ type: 'misplay', playerIndex: 2, order: 11, identity: { suitIndex: 3, rank: 5 } }),
 		{ type: 'discard', failed: true, playerIndex: 2, order: 11, suitIndex: 3, rank: 5 });
+});
+
+test('live variant IDs allow renamed variants and still validate the advertised rules', async () => {
+	const white = { id: 22, name: 'White', recipe: 'r-y-g-b-wh', suits: ['Red', 'Yellow', 'Green', 'Blue', 'White'] };
+	assert.equal((await getLiveVariant(white)).name, 'White (5 Suits)');
+	assert.equal((await getLiveVariant({ name: 'White (5 Suits)' })).id, 22);
+	await assert.rejects(getLiveVariant({ ...white, stackSize: 4 }), /Unsupported variant rules/);
+	await assert.rejects(getLiveVariant({ ...white, recipe: 'r-y-g-b-wh:2' }), /catalog differs/);
+	await assert.rejects(getLiveVariant({ ...white, suits: white.suits.toReversed() }), /catalog differs/);
 });
